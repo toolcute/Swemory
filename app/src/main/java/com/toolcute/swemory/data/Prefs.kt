@@ -20,6 +20,8 @@ data class UserProfile(
     val firstLaunch: Long,
     val avatarPhotoId: Long? = null,
     val avatarPath: String? = null,
+    val headerPhotoId: Long? = null,
+    val defaultHeader: Int = 0,
 ) {
     val hasCustomAvatar: Boolean get() = avatarPhotoId != null || avatarPath != null
 }
@@ -27,6 +29,13 @@ data class UserProfile(
 data class HopeState(
     val balance: Int,
     val claimedSteps: Set<Int>,
+)
+
+data class DeletionState(
+    val used: Int,
+    val limit: Int,
+    val remaining: Int,
+    val weekKey: String,
 )
 
 /**
@@ -47,6 +56,9 @@ class Prefs(context: Context) {
     private val _hope = MutableStateFlow(readHope())
     val hope: StateFlow<HopeState> = _hope.asStateFlow()
 
+    private val _deletion = MutableStateFlow(readDeletionState())
+    val deletion: StateFlow<DeletionState> = _deletion.asStateFlow()
+
     private fun readSettings() = AppSettings(
         themeId = prefs.getInt("theme_id", 0),
         favouriteVibeId = prefs.getInt("favourite_vibe", 2),
@@ -65,12 +77,19 @@ class Prefs(context: Context) {
                 .putLong("first_launch", firstLaunch)
                 .apply()
         }
+        var defaultHeader = prefs.getInt("default_header", -1)
+        if (defaultHeader !in 0..2) {
+            defaultHeader = SecureRandom().nextInt(3)
+            prefs.edit().putInt("default_header", defaultHeader).apply()
+        }
         return UserProfile(
             idWord = word,
             name = prefs.getString("user_name", "") ?: "",
             firstLaunch = firstLaunch,
             avatarPhotoId = prefs.getLong("avatar_photo_id", -1L).takeIf { it > 0 },
             avatarPath = prefs.getString("avatar_path", null),
+            headerPhotoId = prefs.getLong("header_photo_id", -1L).takeIf { it > 0 },
+            defaultHeader = defaultHeader,
         )
     }
 
@@ -138,6 +157,23 @@ class Prefs(context: Context) {
         _profile.value = _profile.value.copy(avatarPhotoId = null, avatarPath = null)
     }
 
+    fun setHeaderPhoto(photoId: Long?) {
+        val edit = prefs.edit()
+        if (photoId == null) edit.remove("header_photo_id") else edit.putLong("header_photo_id", photoId)
+        edit.apply()
+        _profile.value = _profile.value.copy(headerPhotoId = photoId)
+    }
+
+    fun randomizeDefaultHeader() {
+        var next = SecureRandom().nextInt(3)
+        if (next == _profile.value.defaultHeader) next = (next + 1) % 3
+        prefs.edit()
+            .putInt("default_header", next)
+            .remove("header_photo_id")
+            .apply()
+        _profile.value = _profile.value.copy(headerPhotoId = null, defaultHeader = next)
+    }
+
     /**
      * Credits every milestone that has been reached and not claimed yet.
      * Returns how many new Hope labels were granted.
@@ -174,5 +210,59 @@ class Prefs(context: Context) {
         val balance = current.balance + count
         prefs.edit().putInt("hope_balance", balance).apply()
         _hope.value = current.copy(balance = balance)
+    }
+
+    /**
+     * A small guardrail: five deletions per ISO week. The counter rolls over
+     * by itself on Monday and never blocks deleting an ordinary photo before
+     * the weekly limit is reached.
+     */
+    @Synchronized
+    fun tryConsumeDeletion(): Boolean {
+        val key = currentWeekKey()
+        val storedKey = prefs.getString("delete_week_key", null)
+        val used = if (storedKey == key) prefs.getInt("delete_week_count", 0) else 0
+        if (used >= WEEKLY_DELETE_LIMIT) {
+            if (storedKey != key) {
+                prefs.edit()
+                    .putString("delete_week_key", key)
+                    .putInt("delete_week_count", 0)
+                    .apply()
+            }
+            _deletion.value = DeletionState(used.coerceAtMost(WEEKLY_DELETE_LIMIT), WEEKLY_DELETE_LIMIT, 0, key)
+            return false
+        }
+        val next = used + 1
+        prefs.edit()
+            .putString("delete_week_key", key)
+            .putInt("delete_week_count", next)
+            .apply()
+        _deletion.value = DeletionState(next, WEEKLY_DELETE_LIMIT, (WEEKLY_DELETE_LIMIT - next).coerceAtLeast(0), key)
+        return true
+    }
+
+    private fun readDeletionState(): DeletionState {
+        val key = currentWeekKey()
+        val storedKey = prefs.getString("delete_week_key", null)
+        val used = if (storedKey == key) prefs.getInt("delete_week_count", 0) else 0
+        if (storedKey != key) {
+            prefs.edit()
+                .putString("delete_week_key", key)
+                .putInt("delete_week_count", 0)
+                .apply()
+        }
+        return DeletionState(used.coerceIn(0, WEEKLY_DELETE_LIMIT), WEEKLY_DELETE_LIMIT, (WEEKLY_DELETE_LIMIT - used).coerceAtLeast(0), key)
+    }
+
+    private fun currentWeekKey(): String {
+        val date = java.time.LocalDate.now()
+        val weeks = java.time.temporal.WeekFields.ISO
+        val year = date.get(weeks.weekBasedYear())
+        val week = date.get(weeks.weekOfWeekBasedYear())
+        return "$year-$week"
+    }
+
+    companion object {
+        const val WEEKLY_DELETE_LIMIT = 5
     }
 }

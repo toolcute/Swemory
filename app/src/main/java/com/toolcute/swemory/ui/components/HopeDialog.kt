@@ -24,14 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CallMerge
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -57,6 +49,7 @@ import com.toolcute.swemory.data.HopeMilestones
 import com.toolcute.swemory.data.HopeResult
 import com.toolcute.swemory.data.HopeState
 import com.toolcute.swemory.data.MemoryEntity
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import kotlinx.coroutines.launch
 
@@ -148,7 +141,7 @@ fun HopeDialog(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад", tint = palette.text, modifier = Modifier.size(17.dp))
+                            Icon(SwemoryIcons.ArrowBack, contentDescription = "Назад", tint = palette.text, modifier = Modifier.size(17.dp))
                         }
                     }
                     Column(Modifier.weight(1f)) {
@@ -164,7 +157,7 @@ fun HopeDialog(
                             .clickable(onClick = onDismiss),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = palette.muted, modifier = Modifier.size(18.dp))
+                        Icon(SwemoryIcons.Close, contentDescription = "Закрыть", tint = palette.muted, modifier = Modifier.size(18.dp))
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -174,6 +167,7 @@ fun HopeDialog(
                         memories = memories,
                         hope = hope,
                         message = message,
+                        modifier = Modifier.weight(1f),
                         onAssign = {
                             selected = emptyList()
                             message = null
@@ -352,6 +346,7 @@ private fun MenuContent(
     memories: List<MemoryEntity>,
     hope: HopeState,
     message: String?,
+    modifier: Modifier = Modifier,
     onAssign: () -> Unit,
     onExchange: () -> Unit,
     onApply: () -> Unit,
@@ -359,7 +354,7 @@ private fun MenuContent(
     val palette = LocalSwemory.current
     val specialCount = memories.count { it.isSpecial }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
     ) {
@@ -376,7 +371,7 @@ private fun MenuContent(
             Spacer(Modifier.height(12.dp))
         }
         HopeActionCard(
-            icon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.accent) },
+            icon = { Icon(SwemoryIcons.Hope, contentDescription = null, tint = palette.accent) },
             title = "Назначить Надежду",
             subtitle = if (hope.balance > 0) {
                 "Сделать любое фото особенным. Осталось ${hope.balance}."
@@ -388,7 +383,7 @@ private fun MenuContent(
         )
         Spacer(Modifier.height(10.dp))
         HopeActionCard(
-            icon = { Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = palette.accent) },
+            icon = { Icon(SwemoryIcons.Swap, contentDescription = null, tint = palette.accent) },
             title = "2 особых на 1 Надежду",
             subtitle = "Возьмите по метке с двух особых фото и получите свободную Надежду.",
             enabled = specialCount >= 2,
@@ -396,7 +391,7 @@ private fun MenuContent(
         )
         Spacer(Modifier.height(10.dp))
         HopeActionCard(
-            icon = { Icon(Icons.Rounded.CallMerge, contentDescription = null, tint = palette.accent) },
+            icon = { Icon(SwemoryIcons.Merge, contentDescription = null, tint = palette.accent) },
             title = "Собрать две метки на одном фото",
             subtitle = "Два особых фото станут обычными, а выбранное получит две метки.",
             enabled = specialCount >= 2,
@@ -411,7 +406,7 @@ private fun MenuContent(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Lock, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
+            Icon(SwemoryIcons.Lock, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
             Spacer(Modifier.size(8.dp))
             Text(
                 "Метку нельзя снять с фото. Можно только передать её дальше через обмен.",
@@ -444,7 +439,7 @@ private fun MenuContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (claimed) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(14.dp))
+                        Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(14.dp))
                     } else {
                         Text(
                             "${HopeMilestones.steps.indexOf(step) + 1}",

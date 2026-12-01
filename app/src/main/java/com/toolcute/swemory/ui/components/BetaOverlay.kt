@@ -77,21 +77,15 @@ fun BetaOverlay(modifier: Modifier = Modifier) {
                 size = Size(size.width, size.height),
             )
         }
-        Box(
+        Text(
+            "beta",
+            color = palette.accent.copy(alpha = 0.55f),
+            fontSize = 10.sp,
+            letterSpacing = 1.4.sp,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 10.dp, end = 16.dp)
-                .background(palette.accent.copy(alpha = 0.16f), CircleShape)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        ) {
-            Text(
-                "BETA · плёнка",
-                color = palette.accent,
-                fontSize = 9.sp,
-                letterSpacing = 0.8.sp,
-            )
-        }
-        Spacer(Modifier.size(0.dp))
+                .padding(top = 10.dp, end = 16.dp),
+        )
     }
 }

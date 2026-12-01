@@ -18,7 +18,9 @@ import com.toolcute.swemory.image.VibeProcessor
 import com.toolcute.swemory.util.LocationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +68,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val settings: StateFlow<AppSettings> = prefs.settings
     val profile: StateFlow<UserProfile> = prefs.profile
     val hope: StateFlow<HopeState> = prefs.hope
+    val deletion: StateFlow<com.toolcute.swemory.data.DeletionState> = prefs.deletion
+
+    private val _headerCapture = MutableStateFlow(false)
+    val headerCapture: StateFlow<Boolean> = _headerCapture.asStateFlow()
 
     fun setTheme(id: Int) = prefs.setTheme(id)
 
@@ -80,6 +86,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun usePhotoAsAvatar(id: Long) = prefs.setAvatarPhoto(id)
 
     fun clearAvatar() = prefs.clearAvatar()
+
+    fun setHeaderPhoto(id: Long?) = prefs.setHeaderPhoto(id)
+
+    fun randomizeDefaultHeader() = prefs.randomizeDefaultHeader()
+
+    fun requestHeaderCapture() {
+        _headerCapture.value = true
+    }
+
+    fun cancelHeaderCapture() {
+        _headerCapture.value = false
+    }
+
+    fun consumeHeaderCaptureRequest(): Boolean {
+        val active = _headerCapture.value
+        _headerCapture.value = false
+        return active
+    }
 
     fun savePixelAvatar(pixels: IntArray) {
         val path = AvatarStore.save(getApplication(), pixels)
@@ -135,7 +159,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun applyTwo(first: Long, second: Long, target: Long): HopeResult =
         repository.applyTwoToOne(first, second, target)
 
-    suspend fun delete(memory: MemoryEntity): Boolean = repository.delete(memory)
+    suspend fun delete(memory: MemoryEntity): com.toolcute.swemory.data.DeleteResult =
+        repository.delete(memory)
 
     fun awardMilestones(count: Int) {
         prefs.claimMilestones(count)

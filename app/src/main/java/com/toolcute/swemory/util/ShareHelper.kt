@@ -48,7 +48,7 @@ object ShareHelper {
         dir.mkdirs()
         val target = File(dir, "sw_watermark_${System.currentTimeMillis()}.jpg")
         val bitmap = android.graphics.BitmapFactory.decodeFile(original.absolutePath) ?: return original
-        val marked = VibeProcessor.withWatermark(bitmap)
+        val marked = VibeProcessor.withWatermark(context, bitmap)
         FileOutputStream(target).use { marked.compress(Bitmap.CompressFormat.JPEG, 88, it) }
         marked.recycle()
         bitmap.recycle()

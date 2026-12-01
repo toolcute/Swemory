@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,13 +25,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 
 enum class SwemoryTab(val route: String, val label: String, val icon: ImageVector) {
-    Pantry("pantry", "Pantry", Icons.Rounded.PhotoLibrary),
-    Camera("camera", "Camera", Icons.Rounded.PhotoCamera),
-    Map("map", "Map", Icons.Rounded.Public),
-    Me("me", "Me", Icons.Rounded.Person),
+    Pantry("pantry", "Pantry", SwemoryIcons.Pantry),
+    Camera("camera", "Camera", SwemoryIcons.Camera),
+    Map("map", "Map", SwemoryIcons.Map),
+    Me("me", "Me", SwemoryIcons.Person),
 }
 
 @Composable

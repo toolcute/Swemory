@@ -19,12 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,8 +47,10 @@ import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.SectionTitle
 import com.toolcute.swemory.ui.components.SwemoryCard
+import com.toolcute.swemory.ui.components.SwemoryLogo
 import com.toolcute.swemory.ui.components.SwemorySwitch
 import com.toolcute.swemory.ui.components.VibeDot
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import com.toolcute.swemory.ui.theme.SwemoryThemes
 import com.toolcute.swemory.util.ShareHelper
@@ -84,7 +80,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconCircleButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                icon = SwemoryIcons.ArrowBack,
                 contentDescription = "Назад",
                 onClick = onBack,
             )
@@ -111,6 +107,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             Column {
                 SwemoryThemes.forEachIndexed { index, theme ->
                     val selected = settings.themeId == theme.id
+                    val swatch = if (theme.id == 1 && settings.themeId == 1) palette else theme
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -120,15 +117,19 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(theme.bg).border(1.dp, theme.border, CircleShape))
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(theme.surface).border(1.dp, theme.border, CircleShape))
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(theme.accent))
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(swatch.bg).border(1.dp, swatch.border, CircleShape))
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(swatch.surface).border(1.dp, swatch.border, CircleShape))
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(swatch.accent))
                         }
                         Spacer(Modifier.size(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(theme.title, color = palette.text, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                if (theme.dark) "тёплая тёмная палитра" else "светлая палитра",
+                                when {
+                                    theme.id == 1 -> "системные цвета и тема"
+                                    theme.dark -> "тёплая тёмная палитра"
+                                    else -> "светлая палитра"
+                                },
                                 color = palette.muted,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -138,7 +139,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                                 Modifier.size(24.dp).clip(CircleShape).background(palette.accent),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(14.dp))
+                                Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -181,17 +182,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                                     .padding(vertical = 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                Box(
-                                    Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(vibe.color))
-                                        .border(
-                                            if (selected) 2.dp else 1.dp,
-                                            if (selected) palette.text else Color.White.copy(alpha = 0.2f),
-                                            CircleShape,
-                                        ),
-                                )
+                                VibeDot(vibe.id, 26)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     vibe.title,
@@ -219,7 +210,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     Modifier.size(38.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                    Icon(SwemoryIcons.Watermark, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -254,15 +245,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         SwemoryCard {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.accent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("S", color = palette.onAccent, style = MaterialTheme.typography.titleLarge)
-                    }
+                    SwemoryLogo(size = 46)
                     Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Swemory", color = palette.text, style = MaterialTheme.typography.titleLarge)
@@ -275,11 +258,17 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     color = palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Удалить можно 5 воспоминаний в неделю. Особые воспоминания не удаляются.",
+                    color = palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Spacer(Modifier.height(14.dp))
                 AccentButton(
                     text = if (checking) "Проверяем GitHub..." else "Проверить обновления",
                     modifier = Modifier.fillMaxWidth(),
-                    icon = Icons.Rounded.Refresh,
+                    icon = SwemoryIcons.Refresh,
                     enabled = !checking,
                     onClick = {
                         scope.launch {
@@ -334,7 +323,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                             Spacer(Modifier.height(10.dp))
                             AccentButton(
                                 text = "Открыть релиз",
-                                icon = Icons.Rounded.OpenInNew,
+                                icon = SwemoryIcons.External,
                                 onClick = {
                                     val target = update!!.downloadUrl ?: update!!.releaseUrl
                                     ShareHelper.openUrl(context, target)
@@ -358,7 +347,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("GitHub", color = palette.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
+                    Icon(SwemoryIcons.External, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
                 }
             }
         }

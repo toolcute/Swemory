@@ -2,7 +2,7 @@ package com.toolcute.swemory.ui.screens
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,18 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Brush
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,11 +41,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush as GraphicsBrush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.toolcute.swemory.R
 import com.toolcute.swemory.data.HopeMilestones
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.UserProfile
@@ -69,6 +61,7 @@ import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.MemoryStats
 import com.toolcute.swemory.ui.components.AccentButton
 import com.toolcute.swemory.ui.components.AvatarImage
+import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.KeyValueRow
 import com.toolcute.swemory.ui.components.PhotoChooserDialog
@@ -80,21 +73,25 @@ import com.toolcute.swemory.ui.components.SwemorySheet
 import com.toolcute.swemory.ui.components.VibeDot
 import com.toolcute.swemory.ui.formatShortDay
 import com.toolcute.swemory.ui.formatSize
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import com.toolcute.swemory.util.ShareHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun ProfileScreen(
     viewModel: MainViewModel,
     onOpenSettings: () -> Unit,
+    onOpenCamera: () -> Unit,
 ) {
     val palette = LocalSwemory.current
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val hope by viewModel.hope.collectAsStateWithLifecycle()
+    val deletion by viewModel.deletion.collectAsStateWithLifecycle()
     val stats = remember(memories) { viewModel.computeStats(memories) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -104,6 +101,8 @@ fun ProfileScreen(
     var showAvatarMenu by remember { mutableStateOf(false) }
     var showPhotoPicker by remember { mutableStateOf(false) }
     var showPixelEditor by remember { mutableStateOf(false) }
+    var showHeaderMenu by remember { mutableStateOf(false) }
+    var showHeaderPicker by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     var nameDraft by remember(profile.name) { mutableStateOf(profile.name) }
 
@@ -129,40 +128,20 @@ fun ProfileScreen(
                     style = MaterialTheme.typography.displayLarge,
                 )
             }
-            IconCircleButton(Icons.Rounded.Settings, "Настройки", onClick = onOpenSettings)
+            IconCircleButton(SwemoryIcons.Settings, "Настройки", onClick = onOpenSettings)
         }
         Spacer(Modifier.height(16.dp))
 
         SwemoryCard(corner = 30) {
-            Box(Modifier.fillMaxWidth().height(152.dp)) {
-                Box(
+            Box(Modifier.fillMaxWidth().height(158.dp)) {
+                HeaderBanner(
+                    profile = profile,
+                    memories = memories,
+                    onClick = { showHeaderMenu = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(110.dp)
-                        .background(
-                            GraphicsBrush.linearGradient(
-                                listOf(palette.bannerStart, palette.bannerEnd),
-                            ),
-                        ),
-                ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.18f),
-                            radius = size.width * 0.33f,
-                            center = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.1f),
-                        )
-                        drawCircle(
-                            color = Color.Black.copy(alpha = 0.07f),
-                            radius = size.width * 0.22f,
-                            center = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.95f),
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.1f),
-                            radius = size.width * 0.12f,
-                            center = androidx.compose.ui.geometry.Offset(size.width * 0.55f, size.height * 0.5f),
-                        )
-                    }
-                }
+                        .height(118.dp),
+                )
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -193,7 +172,7 @@ fun ProfileScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.Edit, contentDescription = "Изменить имя", tint = palette.muted, modifier = Modifier.size(12.dp))
+                                Icon(SwemoryIcons.Edit, contentDescription = "Изменить имя", tint = palette.muted, modifier = Modifier.size(12.dp))
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -203,13 +182,13 @@ fun ProfileScreen(
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             )
                             Spacer(Modifier.size(5.dp))
-                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = palette.muted, modifier = Modifier.size(10.dp))
+                            Icon(SwemoryIcons.Lock, contentDescription = null, tint = palette.muted, modifier = Modifier.size(10.dp))
                             Spacer(Modifier.size(3.dp))
                             Text("ID не меняется", color = palette.muted, fontSize = 10.sp)
                         }
                     }
                     IconCircleButton(
-                        icon = Icons.Rounded.Share,
+                        icon = SwemoryIcons.Share,
                         contentDescription = "Поделиться профилем",
                         onClick = { showShare = true },
                     )
@@ -226,7 +205,7 @@ fun ProfileScreen(
                 AccentButton(
                     text = "Поделиться профилем",
                     modifier = Modifier.fillMaxWidth(),
-                    icon = Icons.Rounded.Share,
+                    icon = SwemoryIcons.Share,
                     onClick = { showShare = true },
                 )
                 Spacer(Modifier.height(14.dp))
@@ -241,14 +220,14 @@ fun ProfileScreen(
                 label = "Любимый день",
                 value = stats.topWeekday?.label ?: "пока нет",
                 detail = stats.topWeekday?.let { "${it.percent}% · ${it.count} фото" } ?: "снимите кадр",
-                icon = Icons.Rounded.CalendarMonth,
+                icon = SwemoryIcons.Calendar,
                 modifier = Modifier.weight(1f),
             )
             StatCard(
                 label = "Любимый час",
                 value = stats.topHour?.label ?: "пока нет",
                 detail = stats.topHour?.let { "${it.percent}% · ${it.count} фото" } ?: "время подскажет",
-                icon = Icons.Rounded.Schedule,
+                icon = SwemoryIcons.Clock,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -259,7 +238,7 @@ fun ProfileScreen(
                 value = stats.topCity?.label ?: "пока нет",
                 detail = stats.topCity?.let { "${it.percent}% · ${it.count} фото" }
                     ?: if (stats.located > 0) "город не определён" else "нужна геометка",
-                icon = Icons.Rounded.Public,
+                icon = SwemoryIcons.Globe,
                 modifier = Modifier.weight(1f),
             )
             StatCard(
@@ -267,7 +246,7 @@ fun ProfileScreen(
                 value = stats.topCountry?.label ?: "пока нет",
                 detail = stats.topCountry?.let { "${it.percent}% · ${it.count} фото" }
                     ?: if (stats.located > 0) "страна не определена" else "нужна геометка",
-                icon = Icons.Rounded.Public,
+                icon = SwemoryIcons.Globe,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -335,7 +314,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        VibeDot(vibeId, 8)
+                        VibeDot(vibeId, 16)
                         Spacer(Modifier.size(8.dp))
                         Text(
                             Vibes.byId(vibeId).title,
@@ -381,6 +360,7 @@ fun ProfileScreen(
                 KeyValueRow("С геометкой", "${stats.located} из ${stats.total}")
                 KeyValueRow("Сегодня", "${stats.photosToday}")
                 KeyValueRow("Дней со мной", "${stats.daysActive}")
+                KeyValueRow("Удаления на неделе", "${deletion.remaining} из ${deletion.limit}")
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Каждый кадр хранится в 320 × 320 px. Это в десятки раз меньше обычного фото.",
@@ -405,7 +385,7 @@ fun ProfileScreen(
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.accent, modifier = Modifier.size(12.dp))
+                Icon(SwemoryIcons.Hope, contentDescription = null, tint = palette.accent, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.size(4.dp))
                 Text("${hope.balance}", color = palette.accent, style = MaterialTheme.typography.labelLarge)
             }
@@ -473,7 +453,7 @@ fun ProfileScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (claimed) {
-                                Text("✓", color = palette.onAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(11.dp))
                             } else {
                                 Text(
                                     (HopeMilestones.steps.indexOf(step) + 1).toString(),
@@ -572,7 +552,7 @@ fun ProfileScreen(
             subtitle = "Фото из пантри или рисунок 16 × 16",
         ) {
             AvatarOption(
-                icon = Icons.Rounded.PhotoCamera,
+                icon = SwemoryIcons.Camera,
                 title = "Из воспоминаний",
                 subtitle = "Выберите любой готовый кадр",
                 onClick = {
@@ -582,7 +562,7 @@ fun ProfileScreen(
             )
             Spacer(Modifier.height(10.dp))
             AvatarOption(
-                icon = Icons.Rounded.Brush,
+                icon = SwemoryIcons.Brush,
                 title = "Пиксельный редактор",
                 subtitle = "Сетка 16 × 16, кисть, ластик и очистка",
                 onClick = {
@@ -593,7 +573,7 @@ fun ProfileScreen(
             if (profile.hasCustomAvatar) {
                 Spacer(Modifier.height(10.dp))
                 AvatarOption(
-                    icon = Icons.Rounded.Lock,
+                    icon = SwemoryIcons.Lock,
                     title = "Убрать аватар",
                     subtitle = "Вернётся буква из вашего ID",
                     onClick = {
@@ -617,6 +597,59 @@ fun ProfileScreen(
         )
     }
 
+    if (showHeaderMenu) {
+        SwemorySheet(
+            onDismiss = { showHeaderMenu = false },
+            title = "Шапка профиля",
+            subtitle = "Кадр, который встречает вас в профиле",
+        ) {
+            AvatarOption(
+                icon = SwemoryIcons.Pantry,
+                title = "Из воспоминаний",
+                subtitle = "Выберите готовый кадр из пантри",
+                onClick = {
+                    showHeaderMenu = false
+                    showHeaderPicker = true
+                },
+            )
+            Spacer(Modifier.height(10.dp))
+            AvatarOption(
+                icon = SwemoryIcons.Camera,
+                title = "Снять новое фото",
+                subtitle = "Камера откроется сразу для шапки",
+                onClick = {
+                    showHeaderMenu = false
+                    viewModel.requestHeaderCapture()
+                    onOpenCamera()
+                },
+            )
+            Spacer(Modifier.height(10.dp))
+            AvatarOption(
+                icon = SwemoryIcons.RandomPhoto,
+                title = "Случайный фон",
+                subtitle = "Один из трёх тёплых кадров Swemory",
+                onClick = {
+                    viewModel.randomizeDefaultHeader()
+                    showHeaderMenu = false
+                },
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+
+    if (showHeaderPicker) {
+        PhotoChooserDialog(
+            memories = memories,
+            title = "Кадр для шапки",
+            subtitle = "Он станет фоном профиля",
+            onDismiss = { showHeaderPicker = false },
+            onSelect = { memory ->
+                viewModel.setHeaderPhoto(memory.id)
+                showHeaderPicker = false
+            },
+        )
+    }
+
     if (showPixelEditor) {
         PixelEditorDialog(
             initial = AvatarStore.loadGrid(profile.avatarPath) ?: AvatarStore.defaultArt(),
@@ -629,6 +662,86 @@ fun ProfileScreen(
             },
         )
     }
+}
+
+@Composable
+private fun HeaderBanner(
+    profile: UserProfile,
+    memories: List<MemoryEntity>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalSwemory.current
+    Box(modifier.background(palette.surfaceHigh)) {
+        HeaderPhoto(
+            profile = profile,
+            memories = memories,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.55f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.35f),
+                    ),
+                ),
+        )
+        GlassPill(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(10.dp),
+            onClick = onClick,
+        ) {
+            Icon(
+                SwemoryIcons.Camera,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(12.dp),
+            )
+            Spacer(Modifier.size(5.dp))
+            Text(
+                "Шапка",
+                color = Color.White,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeaderPhoto(
+    profile: UserProfile,
+    memories: List<MemoryEntity>,
+    modifier: Modifier = Modifier,
+) {
+    val photoPath = remember(profile.headerPhotoId, memories) {
+        profile.headerPhotoId?.let { id -> memories.firstOrNull { it.id == id }?.filePath }
+    }
+    if (photoPath != null) {
+        AsyncImage(
+            model = File(photoPath),
+            contentDescription = "Шапка профиля",
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    } else {
+        Image(
+            painter = painterResource(defaultHeaderRes(profile.defaultHeader)),
+            contentDescription = "Шапка профиля",
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    }
+}
+
+private fun defaultHeaderRes(index: Int): Int = when (index.mod(3)) {
+    0 -> R.drawable.header_prim1
+    1 -> R.drawable.header_prim2
+    else -> R.drawable.header_prim3
 }
 
 @Composable
@@ -723,12 +836,23 @@ private fun ShareProfileDialog(
                 .background(palette.surfaceHigh),
         ) {
             Column {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(84.dp)
-                        .background(GraphicsBrush.linearGradient(listOf(palette.bannerStart, palette.bannerEnd))),
-                )
+                Box(Modifier.fillMaxWidth().height(84.dp)) {
+                    HeaderPhoto(
+                        profile = profile,
+                        memories = memories,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    1f to Color.Black.copy(alpha = 0.35f),
+                                ),
+                            ),
+                    )
+                }
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                     Box(Modifier.offset(y = (-30).dp)) {
                         AvatarImage(profile = profile, memories = memories, size = 68)
@@ -752,7 +876,7 @@ private fun ShareProfileDialog(
                     }
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        VibeDot(stats.topVibe?.vibeId ?: 0, 8)
+                        VibeDot(stats.topVibe?.vibeId ?: 0, 15)
                         Spacer(Modifier.size(6.dp))
                         Text(
                             "чаще всего: ${stats.topVibe?.let { Vibes.byId(it.vibeId).title } ?: "пока нет"}",
@@ -769,7 +893,7 @@ private fun ShareProfileDialog(
         AccentButton(
             text = if (sharing) "Готовим карточку..." else "Поделиться карточкой",
             modifier = Modifier.fillMaxWidth(),
-            icon = Icons.Rounded.Share,
+            icon = SwemoryIcons.Share,
             enabled = !sharing,
             onClick = onShare,
         )
@@ -800,7 +924,13 @@ private fun renderProfileCard(
         accent2 = palette.accentSoft.toArgb(),
         onAccent = palette.onAccent.toArgb(),
     )
-    return ProfileCardRenderer.render(
+    val header: Bitmap? = if (profile.headerPhotoId != null) {
+        val path = memories.firstOrNull { it.id == profile.headerPhotoId }?.filePath
+        path?.let { BitmapFactory.decodeFile(it) }
+    } else {
+        BitmapFactory.decodeResource(context.resources, defaultHeaderRes(profile.defaultHeader))
+    }
+    val result = ProfileCardRenderer.render(
         context = context,
         profile = profile,
         memories = stats.total,
@@ -808,5 +938,9 @@ private fun renderProfileCard(
         topVibe = stats.topVibe?.let { Vibes.byId(it.vibeId).title } ?: "пока нет",
         palette = cardPalette,
         avatar = avatar,
+        header = header,
     )
+    if (header != null && header !== avatar) header.recycle()
+    avatar?.recycle()
+    return result
 }

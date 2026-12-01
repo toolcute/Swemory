@@ -79,6 +79,7 @@ fun SwemoryRoot(viewModel: MainViewModel) {
                     viewModel = viewModel,
                     onOpenGallery = { openTab(SwemoryTab.Pantry) },
                     onOpenPhoto = { id -> nav.navigate("viewer/$id") },
+                    onHeaderCaptured = { openTab(SwemoryTab.Me) },
                 )
             }
             composable("map") {
@@ -88,6 +89,7 @@ fun SwemoryRoot(viewModel: MainViewModel) {
                 ProfileScreen(
                     viewModel = viewModel,
                     onOpenSettings = { nav.navigate("settings") },
+                    onOpenCamera = { openTab(SwemoryTab.Camera) },
                 )
             }
             composable(

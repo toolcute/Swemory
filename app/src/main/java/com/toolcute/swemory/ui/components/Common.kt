@@ -162,13 +162,13 @@ fun IconCircleButton(
 }
 
 @Composable
-fun VibeDot(vibeId: Int, size: Int = 10) {
+fun VibeDot(vibeId: Int, size: Int = 15) {
     val vibe = Vibes.byId(vibeId)
-    Box(
-        modifier = Modifier
-            .size(size.dp)
-            .clip(CircleShape)
-            .background(Color(vibe.color)),
+    Icon(
+        imageVector = com.toolcute.swemory.ui.icons.SwemoryIcons.vibe(vibeId),
+        contentDescription = null,
+        tint = Color(vibe.color),
+        modifier = Modifier.size(size.dp),
     )
 }
 
@@ -184,7 +184,7 @@ fun VibeChip(vibeId: Int, modifier: Modifier = Modifier, prefix: String? = null)
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        VibeDot(vibeId, 8)
+        VibeDot(vibeId, 15)
         Text(
             text = listOfNotNull(prefix, vibe.title).joinToString(" · "),
             color = palette.text,

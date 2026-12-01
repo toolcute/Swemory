@@ -155,9 +155,9 @@ object VibeProcessor {
     }
 
     /**
-     * Builds a slightly bigger share copy with a hand drawn watermark.
+     * Builds a slightly bigger share copy with the Swemory stamp.
      */
-    fun withWatermark(source: Bitmap, watermark: String = "by Swemory"): Bitmap {
+    fun withWatermark(context: android.content.Context, source: Bitmap): Bitmap {
         val scale = 3
         val size = source.width * scale
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -166,14 +166,7 @@ object VibeProcessor {
             isFilterBitmap = false
         }
         canvas.drawBitmap(source, null, android.graphics.Rect(0, 0, size, size), paint)
-        val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFF6E7DA.toInt()
-            textSize = size * 0.043f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            setShadowLayer(size * 0.008f, 0f, size * 0.004f, 0x99000000.toInt())
-        }
-        val margin = size * 0.045f
-        canvas.drawText(watermark, margin, size - margin, textPaint)
+        WatermarkRenderer.draw(context, canvas, size)
         return out
     }
 

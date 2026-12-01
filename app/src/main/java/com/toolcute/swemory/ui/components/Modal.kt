@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 
 @Composable
@@ -112,14 +111,22 @@ fun SwemorySheet(
                             .clickable(onClick = onDismiss),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = palette.muted, modifier = Modifier.size(18.dp))
+                        Icon(SwemoryIcons.Close, contentDescription = "Закрыть", tint = palette.muted, modifier = Modifier.size(18.dp))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
                 Column(
-                    modifier = if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                    modifier = if (scrollable) {
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                    } else {
+                        Modifier
+                    },
                     content = content,
                 )
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -181,7 +188,7 @@ fun SwemoryDialog(
                             .clickable(onClick = onDismiss),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Закрыть", tint = palette.muted, modifier = Modifier.size(17.dp))
+                        Icon(SwemoryIcons.Close, contentDescription = "Закрыть", tint = palette.muted, modifier = Modifier.size(17.dp))
                     }
                 }
                 Spacer(Modifier.height(16.dp))

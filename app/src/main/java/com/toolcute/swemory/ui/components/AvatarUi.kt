@@ -25,10 +25,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +52,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.UserProfile
 import com.toolcute.swemory.image.AvatarStore
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import java.io.File
 
@@ -108,6 +105,8 @@ fun PhotoChooserDialog(
     memories: List<MemoryEntity>,
     onDismiss: () -> Unit,
     onSelect: (MemoryEntity) -> Unit,
+    title: String = "Выберите фото",
+    subtitle: String = "Оно станет вашим аватаром",
 ) {
     val palette = LocalSwemory.current
     Dialog(
@@ -127,16 +126,16 @@ fun PhotoChooserDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Выберите фото", color = palette.text, style = MaterialTheme.typography.headlineSmall)
-                    Text("Оно станет вашим аватаром", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(title, color = palette.text, style = MaterialTheme.typography.headlineSmall)
+                    Text(subtitle, color = palette.muted, style = MaterialTheme.typography.bodyMedium)
                 }
-                IconCircleButton(Icons.Rounded.Close, "Закрыть", onClick = onDismiss)
+                IconCircleButton(SwemoryIcons.Close, "Закрыть", onClick = onDismiss)
             }
             if (memories.isEmpty()) {
                 EmptyState(
                     title = "Пока нет фото",
                     body = "Сначала снимите маленькое воспоминание, а потом вернитесь сюда.",
-                    icon = Icons.Rounded.Edit,
+                    icon = SwemoryIcons.Pantry,
                 )
             } else {
                 LazyVerticalGrid(
@@ -215,7 +214,7 @@ fun PixelEditorDialog(
                         Text("Пиксельный аватар", color = palette.text, style = MaterialTheme.typography.titleLarge)
                         Text("16 × 16 · рисуйте пальцем", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
                     }
-                    IconCircleButton(Icons.Rounded.Close, "Закрыть", size = 34, onClick = onDismiss)
+                    IconCircleButton(SwemoryIcons.Close, "Закрыть", size = 34, onClick = onDismiss)
                 }
                 Spacer(Modifier.height(14.dp))
                 Canvas(
@@ -339,7 +338,7 @@ fun PixelEditorDialog(
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = palette.muted, modifier = Modifier.size(13.dp))
+                        Icon(SwemoryIcons.Delete, contentDescription = null, tint = palette.muted, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.size(4.dp))
                         Text("Очистить", color = palette.text, style = MaterialTheme.typography.labelSmall)
                     }
@@ -349,7 +348,7 @@ fun PixelEditorDialog(
                     AccentButton(
                         text = "Сохранить",
                         modifier = Modifier.weight(1f),
-                        icon = Icons.Rounded.Edit,
+                        icon = SwemoryIcons.Check,
                         onClick = { onSave(pixels) },
                     )
                 }

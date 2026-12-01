@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LocationSearching
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,6 +48,7 @@ import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.formatMonthRange
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
@@ -200,13 +198,13 @@ fun MapScreen(viewModel: MainViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassPill {
-                Icon(Icons.Rounded.Public, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp))
+                Icon(SwemoryIcons.Map, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.size(6.dp))
                 Text("MemoryMap", color = palette.text, style = MaterialTheme.typography.labelLarge)
             }
             Spacer(Modifier.weight(1f))
             IconCircleButton(
-                icon = Icons.Rounded.LocationSearching,
+                icon = SwemoryIcons.LocationPin,
                 contentDescription = "Где я",
                 onClick = { locate() },
             )
@@ -218,7 +216,7 @@ fun MapScreen(viewModel: MainViewModel) {
                     .align(Alignment.Center)
                     .padding(horizontal = 30.dp),
             ) {
-                Icon(Icons.Rounded.Public, contentDescription = null, tint = palette.accent, modifier = Modifier.size(15.dp))
+                Icon(SwemoryIcons.Map, contentDescription = null, tint = palette.accent, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.size(7.dp))
                 Text(
                     "Снимки с геометкой появятся здесь",

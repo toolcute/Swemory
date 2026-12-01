@@ -37,6 +37,7 @@ object ProfileCardRenderer {
         topVibe: String,
         palette: CardPalette,
         avatar: Bitmap?,
+        header: Bitmap? = null,
     ): Bitmap {
         val width = 1080
         val height = 1350
@@ -58,14 +59,30 @@ object ProfileCardRenderer {
             addRoundRect(RectF(40f, 40f, 1040f, 430f), 58f, 58f, Path.Direction.CW)
         }
         canvas.clipPath(banner)
-        val bannerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                40f, 40f, 1040f, 430f,
-                palette.accent2, palette.accent, Shader.TileMode.CLAMP,
-            )
+        if (header != null) {
+            val side = minOf(header.width, header.height)
+            val left = (header.width - side) / 2
+            val top = (header.height - side) / 2
+            val src = android.graphics.Rect(left, top, left + side, top + side)
+            val dst = RectF(40f, 40f, 1040f, 430f)
+            canvas.drawBitmap(header, src, dst, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    40f, 260f, 40f, 430f,
+                    0x0016100D, 0xCC16100D.toInt(), Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(dst, shade)
+        } else {
+            val bannerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    40f, 40f, 1040f, 430f,
+                    palette.accent2, palette.accent, Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(RectF(40f, 40f, 1040f, 430f), bannerPaint)
         }
-        canvas.drawRect(RectF(40f, 40f, 1040f, 430f), bannerPaint)
-        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(palette.onAccent, 34) }
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(palette.onAccent, if (header == null) 34 else 12) }
         canvas.drawCircle(880f, 150f, 220f, glow)
         canvas.restore()
 
@@ -148,7 +165,7 @@ object ProfileCardRenderer {
         }
         val date = SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(Date(profile.firstLaunch))
         canvas.drawText("первый день · $date", 540f, 1092f, sub)
-        canvas.drawText("сделано в Swemory · v0.8", 540f, 1192f, sub.also { it.textSize = 24f })
+        canvas.drawText("сделано в Swemory · v0.9", 540f, 1192f, sub.also { it.textSize = 24f })
 
         val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.accent }
         canvas.drawCircle(135f, 1240f, 26f, logoPaint)

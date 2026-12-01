@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,20 +56,30 @@ fun MemoryTile(
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.7f)))
         }
         if (memory.isSpecial && showBadge) {
-            Box(
+            androidx.compose.foundation.layout.Row(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(4.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    if (memory.specialMarks > 1) "✦ x2" else "✦",
-                    color = Color(0xFFF6D7B8),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
+                Icon(
+                    com.toolcute.swemory.ui.icons.SwemoryIcons.Sparkle,
+                    contentDescription = null,
+                    tint = Color(0xFFF6D7B8),
+                    modifier = Modifier.size(9.dp),
                 )
+                if (memory.specialMarks > 1) {
+                    Text(
+                        "x2",
+                        color = Color(0xFFF6D7B8),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 2.dp),
+                    )
+                }
             }
         }
         if (selected) {
@@ -84,7 +92,12 @@ fun MemoryTile(
                     .background(palette.accent),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(13.dp))
+                Icon(
+                    com.toolcute.swemory.ui.icons.SwemoryIcons.Check,
+                    contentDescription = null,
+                    tint = palette.onAccent,
+                    modifier = Modifier.size(13.dp),
+                )
             }
         } else if (showSelectRing && !dimmed) {
             Box(

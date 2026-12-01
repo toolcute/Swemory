@@ -14,6 +14,7 @@ class MemoryRepository(
     private val prefs: Prefs,
 ) {
     private val hopeMutex = Mutex()
+    private val deleteMutex = Mutex()
 
     val memories: Flow<List<MemoryEntity>> = dao.observeAll()
 
@@ -56,16 +57,26 @@ class MemoryRepository(
             else HopeResult.Ok
         }
 
-    suspend fun delete(memory: MemoryEntity): Boolean {
-        if (memory.specialMarks > 0) return false
+    suspend fun delete(memory: MemoryEntity): DeleteResult = deleteMutex.withLock {
+        if (memory.specialMarks > 0) return@withLock DeleteResult.Special
+        if (!prefs.tryConsumeDeletion()) return@withLock DeleteResult.WeeklyLimit
         dao.delete(memory)
+        if (prefs.profile.value.headerPhotoId == memory.id) {
+            prefs.setHeaderPhoto(null)
+        }
         runCatching { File(memory.filePath).delete() }
-        return true
+        DeleteResult.Ok
     }
 
     suspend fun deleteFile(uri: Uri) {
         runCatching { context.contentResolver.delete(uri, null, null) }
     }
+}
+
+enum class DeleteResult {
+    Ok,
+    Special,
+    WeeklyLimit,
 }
 
 enum class HopeResult {

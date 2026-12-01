@@ -1,5 +1,11 @@
 package com.toolcute.swemory.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,15 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,18 +37,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.toolcute.swemory.data.DeleteResult
 import com.toolcute.swemory.data.HopeResult
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.Vibes
+import com.toolcute.swemory.image.VibeProcessor
 import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.components.AccentButton
 import com.toolcute.swemory.ui.components.ConfirmationRow
@@ -57,13 +59,19 @@ import com.toolcute.swemory.ui.components.SwemoryDialog
 import com.toolcute.swemory.ui.components.SwemorySheet
 import com.toolcute.swemory.ui.components.SwemorySwitch
 import com.toolcute.swemory.ui.components.VibeChip
+import com.toolcute.swemory.ui.components.WatermarkBadge
 import com.toolcute.swemory.ui.formatCoordinates
 import com.toolcute.swemory.ui.formatDateTime
 import com.toolcute.swemory.ui.formatSize
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.memoryPlace
 import com.toolcute.swemory.ui.theme.LocalSwemory
+import com.toolcute.swemory.util.MediaStoreSaver
 import com.toolcute.swemory.util.ShareHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
@@ -76,12 +84,62 @@ fun ViewerScreen(
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val hope by viewModel.hope.collectAsStateWithLifecycle()
+    val deletion by viewModel.deletion.collectAsStateWithLifecycle()
     val memory = memories.firstOrNull { it.id == memoryId }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var showInfo by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+
+    fun exportImage() {
+        val item = memory ?: return
+        scope.launch {
+            val source = withContext(Dispatchers.Default) {
+                BitmapFactory.decodeFile(item.filePath)
+            }
+            if (source == null) {
+                exportMessage = "Не удалось открыть фото"
+                return@launch
+            }
+            val outgoing = withContext(Dispatchers.Default) {
+                if (settings.watermark) VibeProcessor.withWatermark(context, source) else source
+            }
+            val saved = withContext(Dispatchers.Default) {
+                MediaStoreSaver.save(context, outgoing)
+            }
+            if (outgoing !== source) outgoing.recycle()
+            source.recycle()
+            exportMessage = if (saved) "Сохранено в галерею" else "Не удалось сохранить"
+        }
+    }
+
+    val legacyStorageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) exportImage() else exportMessage = "Нужен доступ к галерее"
+    }
+
+    fun requestExport() {
+        val needsLegacyPermission = Build.VERSION.SDK_INT <= 28 &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (needsLegacyPermission) {
+            legacyStorageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            exportImage()
+        }
+    }
+
+    LaunchedEffect(exportMessage) {
+        if (exportMessage != null) {
+            delay(2_600)
+            exportMessage = null
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(palette.bg)) {
         if (memory == null) {
@@ -105,24 +163,15 @@ fun ViewerScreen(
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)),
                     )
                     if (settings.watermark) {
-                        Text(
-                            "by Swemory",
-                            color = Color(0xFFF6E7DA),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = TextStyle(
-                                shadow = Shadow(
-                                    color = Color.Black.copy(alpha = 0.75f),
-                                    offset = Offset(0f, 1.5f),
-                                    blurRadius = 5f,
-                                ),
-                            ),
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                        WatermarkBadge(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(10.dp),
                         )
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                VibeChip(vibeId = memory.vibeId, prefix = "вайб")
+                VibeChip(vibeId = memory.vibeId)
             }
         }
 
@@ -134,14 +183,20 @@ fun ViewerScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconCircleButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                icon = SwemoryIcons.ArrowBack,
                 contentDescription = "Назад",
                 onClick = onBack,
             )
             Spacer(Modifier.weight(1f))
             if (memory != null) {
                 IconCircleButton(
-                    icon = Icons.Rounded.Share,
+                    icon = SwemoryIcons.Download,
+                    contentDescription = "Скачать",
+                    onClick = { requestExport() },
+                )
+                Spacer(Modifier.size(8.dp))
+                IconCircleButton(
+                    icon = SwemoryIcons.Share,
                     contentDescription = "Поделиться",
                     onClick = {
                         ShareHelper.shareMemory(
@@ -154,7 +209,7 @@ fun ViewerScreen(
                 )
                 Spacer(Modifier.size(8.dp))
                 IconCircleButton(
-                    icon = Icons.Rounded.Info,
+                    icon = SwemoryIcons.Info,
                     contentDescription = "Информация",
                     onClick = { showInfo = true },
                 )
@@ -162,13 +217,38 @@ fun ViewerScreen(
         }
 
         if (memory != null) {
-            Box(
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                exportMessage?.let { message ->
+                    GlassPill {
+                        Icon(
+                            SwemoryIcons.Check,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            message,
+                            color = palette.text,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                    Spacer(Modifier.size(8.dp))
+                }
                 GlassPill {
+                    Icon(
+                        SwemoryIcons.Watermark,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.size(7.dp))
                     Text(
                         "Водяной знак",
                         color = palette.text,
@@ -203,7 +283,30 @@ fun ViewerScreen(
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            KeyValueRow("Вайб", "${vibe.title} · ${vibe.subtitle}")
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Вайб",
+                    color = palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Row(
+                    modifier = Modifier.weight(1.2f),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.toolcute.swemory.ui.components.VibeDot(memory.vibeId, 16)
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        vibe.title,
+                        color = palette.text,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
             KeyValueRow(
                 "Статус",
                 when {
@@ -218,6 +321,7 @@ fun ViewerScreen(
             }
             KeyValueRow("Разрешение", "320 × 320 · 1:1")
             KeyValueRow("Размер", formatSize(memory.sizeBytes))
+            KeyValueRow("Удаления", "${deletion.remaining} из ${deletion.limit} на этой неделе")
             if (memory.hintVibeId != null && memory.hintVibeId != memory.vibeId) {
                 KeyValueRow("Подсказка обманула", Vibes.byId(memory.hintVibeId).title)
             }
@@ -226,6 +330,7 @@ fun ViewerScreen(
                 AccentButton(
                     text = "Назначить Надежду",
                     modifier = Modifier.fillMaxWidth(),
+                    icon = SwemoryIcons.Hope,
                     onClick = {
                         scope.launch {
                             infoMessage = when (val result = viewModel.assignHope(memory.id)) {
@@ -240,15 +345,34 @@ fun ViewerScreen(
                 Spacer(Modifier.height(8.dp))
             }
             if (memory.specialMarks == 0) {
-                Text(
-                    "Удалить воспоминание",
-                    color = palette.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(12.dp)
-                        .clickable { confirmDelete = true },
-                )
+                if (deletion.remaining > 0) {
+                    Text(
+                        "Удалить воспоминание · осталось ${deletion.remaining} на этой неделе",
+                        color = palette.muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(12.dp)
+                            .clickable { confirmDelete = true },
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.surfaceHigh.copy(alpha = 0.6f))
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(SwemoryIcons.Delete, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            "Лимит 5 удалений на этой неделе закончился. Воспоминание останется до понедельника.",
+                            color = palette.muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
             } else {
                 Row(
                     modifier = Modifier
@@ -258,7 +382,7 @@ fun ViewerScreen(
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
+                    Icon(SwemoryIcons.Delete, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(
                         "Особое воспоминание нельзя удалить или лишить метки.",
@@ -277,12 +401,18 @@ fun ViewerScreen(
             subtitle = "Файл и метаданные исчезнут с устройства.",
         ) {
             ConfirmationRow(
-                text = "Это действие нельзя отменить. Особые метки остаются только на особых фото.",
+                text = "Это действие нельзя отменить. После него останется ${(deletion.remaining - 1).coerceAtLeast(0)} из ${deletion.limit} удалений на этой неделе.",
                 confirmText = "Удалить",
                 onConfirm = {
                     confirmDelete = false
                     scope.launch {
-                        if (viewModel.delete(memory)) onBack()
+                        when (viewModel.delete(memory)) {
+                            DeleteResult.Ok -> onBack()
+                            DeleteResult.WeeklyLimit -> infoMessage =
+                                "Лимит 5 удалений в неделю уже израсходован. Попробуйте в следующий понедельник."
+                            DeleteResult.Special -> infoMessage =
+                                "Особое воспоминание нельзя удалить или лишить метки."
+                        }
                     }
                 },
                 onDismiss = { confirmDelete = false },

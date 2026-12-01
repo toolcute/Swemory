@@ -1,17 +1,21 @@
 package com.toolcute.swemory.ui.theme
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -24,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.toolcute.swemory.R
 import com.toolcute.swemory.data.AppSettings
+import com.toolcute.swemory.data.Vibes
 
 data class SwemoryPalette(
     val id: Int,
@@ -137,6 +142,81 @@ val SwemoryThemes = listOf(
     ),
 )
 
+/**
+ * A dark companion for Monet used on devices without Material You. It keeps
+ * the sage and parchment soul of the light version, just after sunset.
+ */
+private val MonetDark = SwemoryPalette(
+    id = 1,
+    title = "Monet",
+    dark = true,
+    bg = Color(0xFF11150F),
+    bgAlt = Color(0xFF161C13),
+    surface = Color(0xFF1B221A),
+    surfaceHigh = Color(0xFF263326),
+    accent = Color(0xFFA8C79A),
+    accentSoft = Color(0xFF3B4D36),
+    onAccent = Color(0xFF17200F),
+    text = Color(0xFFECF2E6),
+    muted = Color(0xFFA5B29C),
+    border = Color(0xFF35422F),
+    bannerStart = Color(0xFF5A7350),
+    bannerEnd = Color(0xFF2E422D),
+    vibeId = 1,
+)
+
+/**
+ * Monet listens to the phone: Material You colours on Android 12+ and the
+ * light or dark sage palette on older versions.
+ */
+@Composable
+private fun rememberMonetPalette(): SwemoryPalette {
+    val dark = isSystemInDarkTheme()
+    val context = LocalContext.current
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val scheme = if (dark) {
+            dynamicDarkColorScheme(context)
+        } else {
+            dynamicLightColorScheme(context)
+        }
+        return SwemoryPalette(
+            id = 1,
+            title = "Monet",
+            dark = dark,
+            bg = scheme.background,
+            bgAlt = scheme.surfaceVariant,
+            surface = scheme.surface,
+            surfaceHigh = scheme.surfaceVariant,
+            accent = scheme.primary,
+            accentSoft = scheme.secondaryContainer,
+            onAccent = scheme.onPrimary,
+            text = scheme.onBackground,
+            muted = scheme.onSurfaceVariant,
+            border = scheme.outlineVariant,
+            bannerStart = scheme.primaryContainer,
+            bannerEnd = scheme.tertiaryContainer,
+            vibeId = nearestVibe(scheme.primary),
+        )
+    }
+    return if (dark) MonetDark else SwemoryThemes[1]
+}
+
+private fun nearestVibe(color: Color): Int {
+    val argb = color.toArgb()
+    val red = (argb shr 16) and 0xFF
+    val green = (argb shr 8) and 0xFF
+    val blue = argb and 0xFF
+    return Vibes.all.minByOrNull { vibe ->
+        val vr = (vibe.color shr 16) and 0xFF
+        val vg = (vibe.color shr 8) and 0xFF
+        val vb = vibe.color and 0xFF
+        val dr = red - vr
+        val dg = green - vg
+        val db = blue - vb
+        dr * dr * 0.3f + dg * dg * 0.59f + db * db * 0.11f
+    }?.id ?: 1
+}
+
 @OptIn(ExperimentalTextApi::class)
 private fun font(weight: Int, fontWeight: FontWeight) = androidx.compose.ui.text.font.Font(
     resId = R.font.nunito_variable,
@@ -155,57 +235,57 @@ val SwemoryFont = FontFamily(
 val SwemoryTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 34.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.6).sp,
     ),
     displayMedium = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 28.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.4).sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 22.sp,
         lineHeight = 27.sp,
     ),
     titleLarge = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 19.sp,
         lineHeight = 24.sp,
     ),
     titleMedium = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 21.sp,
     ),
     bodyLarge = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 21.sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 16.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = SwemoryFont,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.2.sp,
@@ -224,8 +304,13 @@ val LocalSwemory = staticCompositionLocalOf { SwemoryThemes[0] }
 
 @Composable
 fun SwemoryTheme(settings: AppSettings, content: @Composable () -> Unit) {
-    val palette = SwemoryThemes.getOrElse(settings.themeId) {
-        if (isSystemInDarkTheme()) SwemoryThemes[0] else SwemoryThemes[2]
+    val monet = rememberMonetPalette()
+    val palette = if (settings.themeId == 1) {
+        monet
+    } else {
+        SwemoryThemes.getOrElse(settings.themeId) {
+            if (isSystemInDarkTheme()) SwemoryThemes[0] else SwemoryThemes[2]
+        }
     }
     val scheme = if (palette.dark) {
         darkColorScheme(

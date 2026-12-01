@@ -15,6 +15,8 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -36,13 +38,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cameraswitch
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.LocationOff
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +77,7 @@ import com.toolcute.swemory.ui.components.AccentButton
 import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.VibeDot
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.formatSize
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +99,7 @@ fun CameraScreen(
     viewModel: MainViewModel,
     onOpenGallery: () -> Unit,
     onOpenPhoto: (Long) -> Unit,
+    onHeaderCaptured: (() -> Unit)? = null,
 ) {
     val palette = LocalSwemory.current
     val context = LocalContext.current
@@ -111,6 +108,7 @@ fun CameraScreen(
     val scope = rememberCoroutineScope()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val memories by viewModel.memories.collectAsStateWithLifecycle()
+    val headerCapture by viewModel.headerCapture.collectAsStateWithLifecycle()
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -127,6 +125,8 @@ fun CameraScreen(
     var cameraError by remember { mutableStateOf(false) }
     var frontCamera by remember { mutableStateOf(false) }
     var hintId by remember { mutableIntStateOf(2) }
+    var hintExpanded by remember { mutableStateOf(false) }
+    val hintIconSize by animateDpAsState(if (hintExpanded) 34.dp else 18.dp, label = "hintIcon")
     var savedNote by remember { mutableStateOf<SavedNote?>(null) }
     var permissionAsked by remember { mutableStateOf(false) }
 
@@ -154,7 +154,10 @@ fun CameraScreen(
     }
 
     DisposableEffect(Unit) {
-        onDispose { viewModel.locationHelper.stop() }
+        onDispose {
+            viewModel.locationHelper.stop()
+            viewModel.cancelHeaderCapture()
+        }
     }
 
     val controller = remember {
@@ -195,7 +198,14 @@ fun CameraScreen(
         hintId = pickHint(viewModel, random)
         while (true) {
             delay(5_000)
-            hintId = pickHint(viewModel, random)
+            if (!hintExpanded) hintId = pickHint(viewModel, random)
+        }
+    }
+
+    LaunchedEffect(hintExpanded) {
+        if (hintExpanded) {
+            delay(10_000)
+            hintExpanded = false
         }
     }
 
@@ -252,7 +262,7 @@ fun CameraScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        if (hasLocationPermission) Icons.Rounded.LocationOn else Icons.Rounded.LocationOff,
+                        if (hasLocationPermission) SwemoryIcons.LocationPin else SwemoryIcons.LocationOff,
                         contentDescription = "Геометка",
                         tint = if (hasLocationPermission) palette.accent else palette.muted,
                         modifier = Modifier.size(19.dp),
@@ -262,33 +272,69 @@ fun CameraScreen(
 
             Spacer(Modifier.height(6.dp))
 
+            if (headerCapture) {
+                GlassPill {
+                    Icon(
+                        SwemoryIcons.Camera,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        "Кадр для шапки профиля",
+                        color = palette.text,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(24.dp))
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                Color(vibe.color).copy(alpha = 0.22f),
+                                Color(vibe.color).copy(alpha = 0.24f),
                                 palette.surfaceHigh.copy(alpha = 0.92f),
                             ),
                         ),
                     )
-                    .border(1.dp, Color(vibe.color).copy(alpha = 0.32f), CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .border(1.dp, Color(vibe.color).copy(alpha = 0.34f), RoundedCornerShape(24.dp))
+                    .clickable { hintExpanded = !hintExpanded }
+                    .animateContentSize()
+                    .padding(
+                        horizontal = if (hintExpanded) 16.dp else 13.dp,
+                        vertical = if (hintExpanded) 10.dp else 7.dp,
+                    ),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    VibeDot(hintId, 9)
-                    Spacer(Modifier.width(7.dp))
-                    Column {
+                    Icon(
+                        imageVector = SwemoryIcons.vibe(hintId),
+                        contentDescription = null,
+                        tint = Color(vibe.color),
+                        modifier = Modifier.size(hintIconSize),
+                    )
+                    Spacer(Modifier.width(if (hintExpanded) 10.dp else 7.dp))
+                    if (hintExpanded) {
+                        Column {
+                            Text(
+                                vibe.title,
+                                color = palette.text,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "Возможный вайб · может ошибаться",
+                                color = palette.muted,
+                                fontSize = 9.sp,
+                            )
+                        }
+                    } else {
                         Text(
-                            "Возможный вайб · ${vibe.title}",
+                            vibe.title,
                             color = palette.text,
                             style = MaterialTheme.typography.labelLarge,
-                        )
-                        Text(
-                            "иногда он обманывает",
-                            color = palette.muted,
-                            fontSize = 9.sp,
                         )
                     }
                 }
@@ -345,7 +391,7 @@ fun CameraScreen(
             ) {
                 savedNote?.let { note ->
                     GlassPill {
-                        Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.accent, modifier = Modifier.size(13.dp))
+                        Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.accent, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             buildString {
@@ -385,7 +431,7 @@ fun CameraScreen(
                             modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
                         )
                     } else {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "В пантри", tint = palette.muted, modifier = Modifier.size(21.dp))
+                        Icon(SwemoryIcons.Pantry, contentDescription = "В пантри", tint = palette.muted, modifier = Modifier.size(21.dp))
                     }
                 }
 
@@ -431,6 +477,10 @@ fun CameraScreen(
                                                 lied = actual != saved.hintVibeId,
                                             )
                                             processing = false
+                                            if (viewModel.consumeHeaderCaptureRequest()) {
+                                                viewModel.setHeaderPhoto(saved.id)
+                                                onHeaderCaptured?.invoke()
+                                            }
                                         }
                                     }
 
@@ -456,13 +506,13 @@ fun CameraScreen(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Icon(Icons.Rounded.PhotoCamera, contentDescription = "Снять", tint = palette.onAccent, modifier = Modifier.size(27.dp))
+                            Icon(SwemoryIcons.Camera, contentDescription = "Снять", tint = palette.onAccent, modifier = Modifier.size(27.dp))
                         }
                     }
                 }
 
                 IconCircleButton(
-                    icon = Icons.Rounded.Cameraswitch,
+                    icon = SwemoryIcons.Flip,
                     contentDescription = "Сменить камеру",
                     size = 52,
                     onClick = {
@@ -500,7 +550,7 @@ private fun CameraPermissionState(
             modifier = Modifier.size(58.dp).clip(CircleShape).background(palette.surface),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = palette.accent, modifier = Modifier.size(25.dp))
+            Icon(SwemoryIcons.Camera, contentDescription = null, tint = palette.accent, modifier = Modifier.size(25.dp))
         }
         Spacer(Modifier.height(14.dp))
         Text(
