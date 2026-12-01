@@ -1,0 +1,374 @@
+package com.toolcute.swemory.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.toolcute.swemory.BuildConfig
+import com.toolcute.swemory.data.Vibes
+import com.toolcute.swemory.ui.MainViewModel
+import com.toolcute.swemory.ui.components.AccentButton
+import com.toolcute.swemory.ui.components.BetaBadge
+import com.toolcute.swemory.ui.components.GlassPill
+import com.toolcute.swemory.ui.components.IconCircleButton
+import com.toolcute.swemory.ui.components.SectionTitle
+import com.toolcute.swemory.ui.components.SwemoryCard
+import com.toolcute.swemory.ui.components.SwemorySwitch
+import com.toolcute.swemory.ui.components.VibeDot
+import com.toolcute.swemory.ui.theme.LocalSwemory
+import com.toolcute.swemory.ui.theme.SwemoryThemes
+import com.toolcute.swemory.util.ShareHelper
+import com.toolcute.swemory.util.UpdateChecker
+import com.toolcute.swemory.util.UpdateInfo
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
+    val palette = LocalSwemory.current
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf(false) }
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    var checkError by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = 10.dp, bottom = 30.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconCircleButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Назад",
+                onClick = onBack,
+            )
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Настройки", color = palette.text, style = MaterialTheme.typography.displayMedium)
+                Text("Сделайте Swemory своим", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+            }
+            GlassPill {
+                Text("v${BuildConfig.VERSION_NAME}", color = palette.muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Тема")
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Пять настроений интерфейса. Тема даёт +2 % к своему вайбу.",
+            color = palette.muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard {
+            Column {
+                SwemoryThemes.forEachIndexed { index, theme ->
+                    val selected = settings.themeId == theme.id
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.setTheme(theme.id) }
+                            .background(if (selected) palette.accent.copy(alpha = 0.09f) else Color.Transparent)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(theme.bg).border(1.dp, theme.border, CircleShape))
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(theme.surface).border(1.dp, theme.border, CircleShape))
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(theme.accent))
+                        }
+                        Spacer(Modifier.size(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(theme.title, color = palette.text, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (theme.dark) "тёплая тёмная палитра" else "светлая палитра",
+                                color = palette.muted,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        if (selected) {
+                            Box(
+                                Modifier.size(24.dp).clip(CircleShape).background(palette.accent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                    if (index != SwemoryThemes.lastIndex) {
+                        HorizontalDivider(color = palette.border.copy(alpha = 0.4f))
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Любимый цвет")
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Даёт +5 % к шансу вайба этого цвета. Вместе с темой бонусы складываются.",
+            color = palette.muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard {
+            Column(Modifier.padding(12.dp)) {
+                Vibes.all.chunked(5).forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        row.forEach { vibe ->
+                            val selected = settings.favouriteVibeId == vibe.id
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) palette.accent.copy(alpha = 0.13f) else Color.Transparent)
+                                    .border(
+                                        if (selected) 1.dp else 0.dp,
+                                        if (selected) palette.accent.copy(alpha = 0.6f) else Color.Transparent,
+                                        RoundedCornerShape(14.dp),
+                                    )
+                                    .clickable { viewModel.setFavouriteVibe(vibe.id) }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(vibe.color))
+                                        .border(
+                                            if (selected) 2.dp else 1.dp,
+                                            if (selected) palette.text else Color.White.copy(alpha = 0.2f),
+                                            CircleShape,
+                                        ),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    vibe.title,
+                                    color = if (selected) palette.text else palette.muted,
+                                    fontSize = 9.sp,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Эксперименты")
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Плёнка поверх приложения",
+                            color = palette.text,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        BetaBadge()
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Зерно, тонировка и виньетка как у ваших фото. Только на экране, фото не меняет.",
+                        color = palette.muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Spacer(Modifier.size(10.dp))
+                SwemorySwitch(
+                    checked = settings.betaOverlay,
+                    onCheckedChange = { viewModel.setBetaOverlay(it) },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("О приложении")
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("S", color = palette.onAccent, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Swemory", color = palette.text, style = MaterialTheme.typography.titleLarge)
+                        Text("Sweet Memory · версия ${BuildConfig.VERSION_NAME}", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Квадратные воспоминания в сверхнизком разрешении. Меньше места, больше чувств. Всё хранится только на этом устройстве.",
+                    color = palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(14.dp))
+                AccentButton(
+                    text = if (checking) "Проверяем GitHub..." else "Проверить обновления",
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Refresh,
+                    enabled = !checking,
+                    onClick = {
+                        scope.launch {
+                            checking = true
+                            checkError = null
+                            update = null
+                            val result = UpdateChecker.check()
+                            checking = false
+                            checked = true
+                            result.onSuccess { info ->
+                                if (UpdateChecker.isNewer(info.version)) {
+                                    update = info
+                                } else {
+                                    update = info.copy(version = "")
+                                }
+                            }.onFailure {
+                                checkError = it.message ?: "Не удалось связаться с GitHub"
+                            }
+                        }
+                    },
+                )
+                if (checked && checkError == null) {
+                    Spacer(Modifier.height(10.dp))
+                    if (update?.version.isNullOrBlank()) {
+                        Text(
+                            "У вас последняя версия. Можно спокойно идти снимать.",
+                            color = palette.accent,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    } else if (update != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(palette.accent.copy(alpha = 0.11f))
+                                .padding(12.dp),
+                        ) {
+                            Text(
+                                "Доступна версия ${update!!.version}",
+                                color = palette.text,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            if (update!!.notes.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    update!!.notes.take(260),
+                                    color = palette.muted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 5,
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            AccentButton(
+                                text = "Открыть релиз",
+                                icon = Icons.Rounded.OpenInNew,
+                                onClick = {
+                                    val target = update!!.downloadUrl ?: update!!.releaseUrl
+                                    ShareHelper.openUrl(context, target)
+                                },
+                            )
+                        }
+                    }
+                }
+                if (checkError != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(checkError!!, color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(palette.surfaceHigh.copy(alpha = 0.7f))
+                        .clickable { ShareHelper.openUrl(context, "https://github.com/toolcute/Swemory") }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("GitHub", color = palette.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Сделано с любовью к маленьким кадрам.",
+            color = palette.muted,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+    }
+}

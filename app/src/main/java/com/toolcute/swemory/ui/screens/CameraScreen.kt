@@ -1,0 +1,557 @@
+package com.toolcute.swemory.ui.screens
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.view.CameraController
+import androidx.camera.view.LifecycleCameraController
+import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cameraswitch
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.LocationOff
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.toolcute.swemory.data.MemoryEntity
+import com.toolcute.swemory.data.Vibes
+import com.toolcute.swemory.image.VibeProcessor
+import com.toolcute.swemory.ui.MainViewModel
+import com.toolcute.swemory.ui.components.AccentButton
+import com.toolcute.swemory.ui.components.GlassPill
+import com.toolcute.swemory.ui.components.IconCircleButton
+import com.toolcute.swemory.ui.components.VibeDot
+import com.toolcute.swemory.ui.formatSize
+import com.toolcute.swemory.ui.theme.LocalSwemory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Random
+
+private data class SavedNote(
+    val id: Long,
+    val vibeId: Int,
+    val size: Long,
+    val lied: Boolean,
+)
+
+@Composable
+fun CameraScreen(
+    viewModel: MainViewModel,
+    onOpenGallery: () -> Unit,
+    onOpenPhoto: (Long) -> Unit,
+) {
+    val palette = LocalSwemory.current
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val memories by viewModel.memories.collectAsStateWithLifecycle()
+
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var hasLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var processing by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf(false) }
+    var frontCamera by remember { mutableStateOf(false) }
+    var hintId by remember { mutableIntStateOf(2) }
+    var savedNote by remember { mutableStateOf<SavedNote?>(null) }
+    var permissionAsked by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        hasCameraPermission = result[Manifest.permission.CAMERA] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarse = result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        hasLocationPermission = fine || coarse ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        permissionAsked = true
+        if (hasLocationPermission) viewModel.locationHelper.start()
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission) {
+            permissionLauncher.launch(
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION),
+            )
+        } else if (hasLocationPermission) {
+            viewModel.locationHelper.start()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { viewModel.locationHelper.stop() }
+    }
+
+    val controller = remember {
+        LifecycleCameraController(context).apply {
+            setEnabledUseCases(CameraController.IMAGE_CAPTURE)
+            isTapToFocusEnabled = true
+            isPinchToZoomEnabled = true
+            imageCaptureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+        }
+    }
+    val previewView = remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            this.controller = controller
+        }
+    }
+
+    LaunchedEffect(hasCameraPermission, frontCamera) {
+        if (!hasCameraPermission) return@LaunchedEffect
+        cameraError = false
+        runCatching {
+            controller.cameraSelector = if (frontCamera) {
+                CameraSelector.DEFAULT_FRONT_CAMERA
+            } else {
+                CameraSelector.DEFAULT_BACK_CAMERA
+            }
+            controller.bindToLifecycle(lifecycleOwner)
+        }.onFailure { cameraError = true }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { controller.unbind() }
+    }
+
+    val random = remember { Random() }
+    LaunchedEffect(settings.themeId, settings.favouriteVibeId) {
+        hintId = pickHint(viewModel, random)
+        while (true) {
+            delay(5_000)
+            hintId = pickHint(viewModel, random)
+        }
+    }
+
+    LaunchedEffect(savedNote) {
+        if (savedNote != null) {
+            delay(3_200)
+            savedNote = null
+        }
+    }
+
+    val latest = memories.firstOrNull()
+    val vibe = Vibes.byId(hintId)
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(bottom = 84.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "SWEET MEMORY",
+                        color = palette.accent,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.6.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        "MemoryCam",
+                        color = palette.text,
+                        style = MaterialTheme.typography.displayMedium,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(palette.surface.copy(alpha = 0.85f))
+                        .border(1.dp, palette.border.copy(alpha = 0.6f), CircleShape)
+                        .clickable {
+                            if (hasLocationPermission) {
+                                viewModel.locationHelper.start()
+                            } else {
+                                permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (hasLocationPermission) Icons.Rounded.LocationOn else Icons.Rounded.LocationOff,
+                        contentDescription = "Геометка",
+                        tint = if (hasLocationPermission) palette.accent else palette.muted,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(vibe.color).copy(alpha = 0.22f),
+                                palette.surfaceHigh.copy(alpha = 0.92f),
+                            ),
+                        ),
+                    )
+                    .border(1.dp, Color(vibe.color).copy(alpha = 0.32f), CircleShape)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    VibeDot(hintId, 9)
+                    Spacer(Modifier.width(7.dp))
+                    Column {
+                        Text(
+                            "Возможный вайб · ${vibe.title}",
+                            color = palette.text,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Text(
+                            "иногда он обманывает",
+                            color = palette.muted,
+                            fontSize = 9.sp,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Color.Black),
+            ) {
+                if (hasCameraPermission && !cameraError) {
+                    AndroidView(
+                        factory = { previewView },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    CameraPermissionState(
+                        hasPermission = hasCameraPermission,
+                        cameraError = cameraError,
+                        asked = permissionAsked,
+                        onRequest = {
+                            permissionLauncher.launch(
+                                arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION),
+                            )
+                        },
+                        onSettings = {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null),
+                                ),
+                            )
+                        },
+                    )
+                }
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(26.dp)),
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            AnimatedVisibility(
+                visible = savedNote != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                savedNote?.let { note ->
+                    GlassPill {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = palette.accent, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            buildString {
+                                append(Vibes.byId(note.vibeId).title)
+                                append(" · ")
+                                append(formatSize(note.size))
+                                if (note.lied) append(" · вайб обманул")
+                            },
+                            color = palette.text,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 34.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.surface)
+                        .border(1.dp, palette.border.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenGallery),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (latest != null) {
+                        AsyncImage(
+                            model = File(latest.filePath),
+                            contentDescription = "В пантри",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
+                        )
+                    } else {
+                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "В пантри", tint = palette.muted, modifier = Modifier.size(21.dp))
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .border(2.dp, palette.accent.copy(alpha = 0.85f), CircleShape)
+                        .clickable(enabled = !processing && hasCameraPermission && !cameraError) {
+                            if (processing) return@clickable
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            val actual = chooseActual(viewModel, hintId, random)
+                            processing = true
+                            controller.takePicture(
+                                ContextCompat.getMainExecutor(context),
+                                object : ImageCapture.OnImageCapturedCallback() {
+                                    override fun onCaptureSuccess(image: ImageProxy) {
+                                        val bytes = runCatching {
+                                            val buffer = image.planes[0].buffer
+                                            ByteArray(buffer.remaining()).also { buffer.get(it) }
+                                        }.getOrNull()
+                                        image.close()
+                                        if (bytes == null) {
+                                            processing = false
+                                            return
+                                        }
+                                        scope.launch {
+                                            val source = withContext(Dispatchers.Default) {
+                                                VibeProcessor.decodeJpeg(bytes)
+                                            }
+                                            if (source == null) {
+                                                processing = false
+                                                return@launch
+                                            }
+                                            val location = viewModel.locationHelper.current()
+                                            val saved = viewModel.saveMemory(source, actual, hintId, location)
+                                            source.recycle()
+                                            hintId = pickHint(viewModel, random)
+                                            savedNote = SavedNote(
+                                                id = saved.id,
+                                                vibeId = actual,
+                                                size = saved.sizeBytes,
+                                                lied = actual != saved.hintVibeId,
+                                            )
+                                            processing = false
+                                        }
+                                    }
+
+                                    override fun onError(exception: ImageCaptureException) {
+                                        processing = false
+                                    }
+                                },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(CircleShape)
+                            .background(if (processing) palette.surfaceHigh else palette.accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (processing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(26.dp),
+                                color = palette.accent,
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(Icons.Rounded.PhotoCamera, contentDescription = "Снять", tint = palette.onAccent, modifier = Modifier.size(27.dp))
+                        }
+                    }
+                }
+
+                IconCircleButton(
+                    icon = Icons.Rounded.Cameraswitch,
+                    contentDescription = "Сменить камеру",
+                    size = 52,
+                    onClick = {
+                        frontCamera = !frontCamera
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "1:1 · 320 × 320 · примерно 10 КБ",
+                color = palette.muted,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CameraPermissionState(
+    hasPermission: Boolean,
+    cameraError: Boolean,
+    asked: Boolean,
+    onRequest: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val palette = LocalSwemory.current
+    Column(
+        modifier = Modifier.fillMaxSize().padding(26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier.size(58.dp).clip(CircleShape).background(palette.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.PhotoCamera, contentDescription = null, tint = palette.accent, modifier = Modifier.size(25.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            if (cameraError) "Камера не отвечает" else "Камере нужен доступ",
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (cameraError) {
+                "Попробуйте перезапустить приложение или выбрать другую камеру."
+            } else {
+                "Swemory снимает только в момент нажатия на затвор. Фото остаются на устройстве."
+            },
+            color = Color.White.copy(alpha = 0.62f),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(18.dp))
+        AccentButton(text = if (asked) "Проверить доступ" else "Разрешить камеру", onClick = onRequest)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Открыть настройки",
+            color = Color.White.copy(alpha = 0.55f),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.clickable(onClick = onSettings).padding(8.dp),
+        )
+    }
+}
+
+private fun pickHint(viewModel: MainViewModel, random: Random): Int {
+    val settings = viewModel.settings.value
+    val themeVibe = com.toolcute.swemory.ui.theme.SwemoryThemes
+        .getOrElse(settings.themeId) { com.toolcute.swemory.ui.theme.SwemoryThemes[0] }
+        .vibeId
+    return Vibes.pick(themeVibe, settings.favouriteVibeId, random)
+}
+
+private fun chooseActual(viewModel: MainViewModel, hint: Int, random: Random): Int {
+    if (random.nextFloat() >= 0.12f) return hint
+    val settings = viewModel.settings.value
+    val themeVibe = com.toolcute.swemory.ui.theme.SwemoryThemes
+        .getOrElse(settings.themeId) { com.toolcute.swemory.ui.theme.SwemoryThemes[0] }
+        .vibeId
+    var actual = Vibes.pick(themeVibe, settings.favouriteVibeId, random)
+    var guard = 0
+    while (actual == hint && guard < 10) {
+        actual = Vibes.pick(themeVibe, settings.favouriteVibeId, random)
+        guard++
+    }
+    if (actual == hint) actual = (hint + 1 + random.nextInt(9)) % 10
+    return actual
+}
