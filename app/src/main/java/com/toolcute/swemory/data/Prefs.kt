@@ -10,7 +10,7 @@ import java.security.SecureRandom
 data class AppSettings(
     val themeId: Int = 0,
     val favouriteVibeId: Int = 2,
-    val betaOverlay: Boolean = false,
+    val betaOverlay: Boolean = true,
     val watermark: Boolean = true,
 )
 
@@ -62,7 +62,7 @@ class Prefs(context: Context) {
     private fun readSettings() = AppSettings(
         themeId = prefs.getInt("theme_id", 0),
         favouriteVibeId = prefs.getInt("favourite_vibe", 2),
-        betaOverlay = prefs.getBoolean("beta_overlay", false),
+        betaOverlay = prefs.getBoolean("film_enabled", true),
         watermark = prefs.getBoolean("watermark", true),
     )
 
@@ -121,7 +121,7 @@ class Prefs(context: Context) {
         prefs.edit()
             .putInt("theme_id", updated.themeId)
             .putInt("favourite_vibe", updated.favouriteVibeId)
-            .putBoolean("beta_overlay", updated.betaOverlay)
+            .putBoolean("film_enabled", updated.betaOverlay)
             .putBoolean("watermark", updated.watermark)
             .apply()
         _settings.value = updated

@@ -77,6 +77,7 @@ import com.toolcute.swemory.ui.components.AccentButton
 import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.VibeDot
+import com.toolcute.swemory.ui.components.VibeIcon
 import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.formatSize
 import com.toolcute.swemory.ui.theme.LocalSwemory
@@ -310,12 +311,7 @@ fun CameraScreen(
                     ),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = SwemoryIcons.vibe(hintId),
-                        contentDescription = null,
-                        tint = Color(vibe.color),
-                        modifier = Modifier.size(hintIconSize),
-                    )
+                    VibeIcon(hintId, hintIconSize)
                     Spacer(Modifier.width(if (hintExpanded) 10.dp else 7.dp))
                     if (hintExpanded) {
                         Column {

@@ -42,7 +42,6 @@ import com.toolcute.swemory.BuildConfig
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.components.AccentButton
-import com.toolcute.swemory.ui.components.BetaBadge
 import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.SectionTitle
@@ -214,19 +213,14 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Плёнка поверх приложения",
-                            color = palette.text,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.size(6.dp))
-                        BetaBadge()
-                    }
+                    Text(
+                        "Плёнка поверх приложения",
+                        color = palette.text,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "Зерно, тонировка и виньетка как у ваших фото. Только на экране, фото не меняет.",
+                        "Зерно, тонировка и виньетка как у ваших фото. Чуть живые и только на экране. Отключите, если нужен чистый интерфейс.",
                         color = palette.muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )

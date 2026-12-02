@@ -2,6 +2,7 @@ package com.toolcute.swemory.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,12 +31,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.toolcute.swemory.R
 import com.toolcute.swemory.data.Vibes
+import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 
 @Composable
@@ -161,15 +167,39 @@ fun IconCircleButton(
     }
 }
 
+private fun vibeDrawable(vibeId: Int): Int? = when (vibeId) {
+    3 -> R.drawable.vibe_nochnoy
+    4 -> R.drawable.vibe_nezny
+    6 -> R.drawable.vibe_svezhy
+    7 -> R.drawable.vibe_prany
+    8 -> R.drawable.vibe_tihy
+    9 -> R.drawable.vibe_solnecny
+    else -> null
+}
+
+@Composable
+fun VibeIcon(vibeId: Int, size: Dp, modifier: Modifier = Modifier) {
+    val drawable = vibeDrawable(vibeId)
+    if (drawable != null) {
+        Image(
+            painter = painterResource(drawable),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = modifier.size(size),
+        )
+    } else {
+        Icon(
+            imageVector = SwemoryIcons.vibe(vibeId),
+            contentDescription = null,
+            tint = Color(Vibes.byId(vibeId).color),
+            modifier = modifier.size(size),
+        )
+    }
+}
+
 @Composable
 fun VibeDot(vibeId: Int, size: Int = 15) {
-    val vibe = Vibes.byId(vibeId)
-    Icon(
-        imageVector = com.toolcute.swemory.ui.icons.SwemoryIcons.vibe(vibeId),
-        contentDescription = null,
-        tint = Color(vibe.color),
-        modifier = Modifier.size(size.dp),
-    )
+    VibeIcon(vibeId, size.dp)
 }
 
 @Composable
