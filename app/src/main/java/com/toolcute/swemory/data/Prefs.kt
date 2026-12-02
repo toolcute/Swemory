@@ -12,6 +12,7 @@ data class AppSettings(
     val favouriteVibeId: Int = 2,
     val betaOverlay: Boolean = true,
     val watermark: Boolean = true,
+    val fontChoice: Int = 1,
 )
 
 data class UserProfile(
@@ -64,6 +65,7 @@ class Prefs(context: Context) {
         favouriteVibeId = prefs.getInt("favourite_vibe", 2),
         betaOverlay = prefs.getBoolean("film_enabled", true),
         watermark = prefs.getBoolean("watermark", true),
+        fontChoice = prefs.getInt("font_choice", 1),
     )
 
     private fun readProfile(): UserProfile {
@@ -116,6 +118,8 @@ class Prefs(context: Context) {
 
     fun setWatermark(enabled: Boolean) = updateSettings { copy(watermark = enabled) }
 
+    fun setFontChoice(choice: Int) = updateSettings { copy(fontChoice = choice.coerceIn(0, 2)) }
+
     private fun updateSettings(block: AppSettings.() -> AppSettings) {
         val updated = _settings.value.block()
         prefs.edit()
@@ -123,6 +127,7 @@ class Prefs(context: Context) {
             .putInt("favourite_vibe", updated.favouriteVibeId)
             .putBoolean("film_enabled", updated.betaOverlay)
             .putBoolean("watermark", updated.watermark)
+            .putInt("font_choice", updated.fontChoice)
             .apply()
         _settings.value = updated
     }

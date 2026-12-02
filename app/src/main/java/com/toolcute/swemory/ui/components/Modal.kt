@@ -199,6 +199,78 @@ fun SwemoryDialog(
 }
 
 @Composable
+fun SwemoryCenterCard(
+    onDismiss: () -> Unit,
+    title: String,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val palette = LocalSwemory.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 20.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = 760.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(palette.surface)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(20.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, color = palette.text, style = MaterialTheme.typography.headlineSmall)
+                        if (subtitle != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(subtitle, color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(palette.surfaceHigh)
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(SwemoryIcons.Close, contentDescription = "Закрыть", tint = palette.muted, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    content = content,
+                )
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
 fun ConfirmationRow(
     text: String,
     confirmText: String,

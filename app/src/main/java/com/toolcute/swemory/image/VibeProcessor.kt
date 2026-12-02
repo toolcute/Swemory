@@ -55,9 +55,27 @@ object VibeProcessor {
         return Bitmap.createBitmap(source, x, y, side, side)
     }
 
-    fun process(source: Bitmap, vibe: Vibe, seed: Long = System.nanoTime()): Bitmap {
+    fun process(
+        source: Bitmap,
+        vibe: Vibe,
+        watermark: Boolean = false,
+        seed: Long = System.nanoTime(),
+    ): Bitmap {
         val square = centreSquare(source)
-        val small = Bitmap.createScaledBitmap(square, WORK_SIZE, WORK_SIZE, true)
+        val scaled = Bitmap.createScaledBitmap(square, WORK_SIZE, WORK_SIZE, true)
+        val small = scaled.copy(Bitmap.Config.ARGB_8888, true) ?: scaled
+        if (watermark) {
+            val canvas = android.graphics.Canvas(small)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFF6E7DA.toInt()
+                textSize = 19f
+                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                setShadowLayer(2.4f, 0f, 1.2f, 0xBB140F0C.toInt())
+            }
+            val label = "Swemory"
+            val x = WORK_SIZE - 7f - paint.measureText(label)
+            canvas.drawText(label, x, WORK_SIZE - 8f, paint)
+        }
         val input = IntArray(WORK_SIZE * WORK_SIZE)
         small.getPixels(input, 0, WORK_SIZE, 0, 0, WORK_SIZE, WORK_SIZE)
 

@@ -96,32 +96,23 @@ fun HopeDialog(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
+                    .padding(horizontal = 16.dp)
                     .fillMaxWidth()
-                    .fillMaxHeight(0.9f)
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .fillMaxHeight(0.86f)
+                    .clip(RoundedCornerShape(30.dp))
                     .background(palette.surface)
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     )
-                    .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 10.dp, bottom = 28.dp),
+                    .padding(20.dp),
             ) {
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .size(width = 42.dp, height = 4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(palette.border),
-                )
-                Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.Top) {
                     if (mode != HopeMode.Menu) {
                         Box(

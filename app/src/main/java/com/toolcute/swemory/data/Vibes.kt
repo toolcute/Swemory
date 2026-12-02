@@ -52,7 +52,7 @@ object Vibes {
             id = 2,
             title = "Тёплый",
             subtitle = "янтарный",
-            color = 0xFFD9A441,
+            color = 0xFFE08A35,
             shadow = 0xFF170E05.toInt(),
             highlight = 0xFFF2CD7B.toInt(),
             gamma = 1.12f,
@@ -139,22 +139,9 @@ object Vibes {
             speckles = 0.006f,
             vignette = 0.44f,
         ),
-        Vibe(
-            id = 9,
-            title = "Солнечный",
-            subtitle = "золотистый",
-            color = 0xFFE08A35,
-            shadow = 0xFF160B03.toInt(),
-            highlight = 0xFFF7BA5F.toInt(),
-            gamma = 1.10f,
-            saturation = 0.90f,
-            grain = 23,
-            speckles = 0.012f,
-            vignette = 0.44f,
-        ),
     )
 
-    fun byId(id: Int): Vibe = all.getOrElse(id) { all[0] }
+    fun byId(id: Int): Vibe = if (id == 9) all[2] else all.getOrElse(id) { all[0] }
 
     /**
      * The selected app theme gives +2 percentage points to its matching vibe,
@@ -162,16 +149,18 @@ object Vibes {
      * between all other vibes, so the sum is always exactly 100.
      */
     fun weights(themeVibeId: Int, favouriteVibeId: Int): List<Double> {
+        fun normalize(id: Int) = if (id == 9) 2 else id.coerceIn(0, all.lastIndex)
+        val base = 100.0 / all.size
         val bonus = IntArray(all.size)
-        bonus[themeVibeId.coerceIn(0, 9)] += 2
-        bonus[favouriteVibeId.coerceIn(0, 9)] += 5
+        bonus[normalize(themeVibeId)] += 2
+        bonus[normalize(favouriteVibeId)] += 5
         val chosen = bonus.count { it > 0 }
         val selectedTotal = (0 until all.size)
             .filter { bonus[it] > 0 }
-            .sumOf { 10.0 + bonus[it] }
+            .sumOf { base + bonus[it] }
         val rest = (100.0 - selectedTotal) / (all.size - chosen).coerceAtLeast(1)
         return (0 until all.size).map { index ->
-            if (bonus[index] > 0) 10.0 + bonus[index] else rest
+            if (bonus[index] > 0) base + bonus[index] else rest
         }
     }
 

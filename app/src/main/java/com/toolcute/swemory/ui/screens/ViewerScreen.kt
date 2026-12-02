@@ -56,7 +56,7 @@ import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.KeyValueRow
 import com.toolcute.swemory.ui.components.SwemoryDialog
-import com.toolcute.swemory.ui.components.SwemorySheet
+import com.toolcute.swemory.ui.components.SwemoryCenterCard
 import com.toolcute.swemory.ui.components.SwemorySwitch
 import com.toolcute.swemory.ui.components.VibeChip
 import com.toolcute.swemory.ui.components.WatermarkBadge
@@ -86,6 +86,9 @@ fun ViewerScreen(
     val hope by viewModel.hope.collectAsStateWithLifecycle()
     val deletion by viewModel.deletion.collectAsStateWithLifecycle()
     val memory = memories.firstOrNull { it.id == memoryId }
+    val displayFile = memory?.let {
+        if (settings.watermark && it.watermarkedPath != null) File(it.watermarkedPath) else File(it.filePath)
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var showInfo by remember { mutableStateOf(false) }
@@ -95,16 +98,17 @@ fun ViewerScreen(
 
     fun exportImage() {
         val item = memory ?: return
+        val marked = settings.watermark && item.watermarkedPath != null
         scope.launch {
             val source = withContext(Dispatchers.Default) {
-                BitmapFactory.decodeFile(item.filePath)
+                BitmapFactory.decodeFile(if (marked) item.watermarkedPath else item.filePath)
             }
             if (source == null) {
                 exportMessage = "Не удалось открыть фото"
                 return@launch
             }
             val outgoing = withContext(Dispatchers.Default) {
-                if (settings.watermark) VibeProcessor.withWatermark(context, source) else source
+                if (settings.watermark && !marked) VibeProcessor.withWatermark(context, source) else source
             }
             val saved = withContext(Dispatchers.Default) {
                 MediaStoreSaver.save(context, outgoing)
@@ -157,16 +161,16 @@ fun ViewerScreen(
                         .clip(RoundedCornerShape(22.dp)),
                 ) {
                     AsyncImage(
-                        model = File(memory.filePath),
+                        model = displayFile,
                         contentDescription = "Воспоминание",
                         contentScale = ContentScale.FillWidth,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)),
                     )
-                    if (settings.watermark) {
+                    if (settings.watermark && memory.watermarkedPath == null) {
                         WatermarkBadge(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(10.dp),
+                                .padding(12.dp),
                         )
                     }
                 }
@@ -202,6 +206,7 @@ fun ViewerScreen(
                         ShareHelper.shareMemory(
                             context = context,
                             original = File(memory.filePath),
+                            watermarked = memory.watermarkedPath?.let { File(it) },
                             watermark = settings.watermark,
                             vibeTitle = Vibes.byId(memory.vibeId).title,
                         )
@@ -266,7 +271,7 @@ fun ViewerScreen(
 
     if (showInfo && memory != null) {
         val vibe = Vibes.byId(memory.vibeId)
-        SwemorySheet(
+        SwemoryCenterCard(
             onDismiss = { showInfo = false },
             title = "О воспоминании",
             subtitle = formatDateTime(memory.createdAt),

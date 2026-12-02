@@ -285,13 +285,6 @@ fun ProfileScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "${stats.special} особых · ${stats.total - stats.special} обычных. " +
-                        "Шанс особого кадра при съёмке 0.85 %, плюс метки Надежды.",
-                    color = palette.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
             }
         }
 
@@ -299,14 +292,9 @@ fun ProfileScreen(
         SwemoryCard {
             Column(Modifier.padding(16.dp)) {
                 Text("Вайбы", color = palette.text, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Распределение всех воспоминаний по настроению",
-                    color = palette.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
                 Spacer(Modifier.height(12.dp))
-                (0..9).forEach { vibeId ->
+                Vibes.all.forEach { vibe ->
+                    val vibeId = vibe.id
                     val stat = stats.vibeStats.firstOrNull { it.vibeId == vibeId }
                     val count = stat?.count ?: 0
                     val percent = stat?.percent ?: 0
@@ -361,12 +349,6 @@ fun ProfileScreen(
                 KeyValueRow("Сегодня", "${stats.photosToday}")
                 KeyValueRow("Дней со мной", "${stats.daysActive}")
                 KeyValueRow("Удаления на неделе", "${deletion.remaining} из ${deletion.limit}")
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Каждый кадр хранится в 320 × 320 px. Это в десятки раз меньше обычного фото.",
-                    color = palette.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
             }
         }
 
@@ -407,73 +389,66 @@ fun ProfileScreen(
                         modifier = Modifier.padding(bottom = 5.dp),
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Одна Надежда выдаётся при первом запуске, дальше на 100, 500 и следующих вехах.",
-                    color = palette.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
                 Spacer(Modifier.height(12.dp))
                 val next = HopeMilestones.steps.firstOrNull { it.photos !in hope.claimedSteps }
-                if (next != null) {
-                    val previous = HopeMilestones.steps.getOrNull(HopeMilestones.steps.indexOf(next) - 1)?.photos ?: 0
-                    val left = (next.photos - stats.total).coerceAtLeast(0)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(next.title, color = palette.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text("ещё $left фото", color = palette.accent, style = MaterialTheme.typography.labelSmall)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    val span = (next.photos - previous).coerceAtLeast(1)
-                    val done = (stats.total - previous).coerceIn(0, span)
-                    Box(
-                        Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.surfaceHigh),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(done.toFloat() / span)
-                                .height(6.dp)
-                                .clip(CircleShape)
-                                .background(palette.accent),
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
-                HopeMilestones.steps.forEach { step ->
+                val current = HopeMilestones.steps
+                    .filter { it.photos in hope.claimedSteps }
+                    .maxByOrNull { it.photos }
+                val shown = listOfNotNull(current, next).distinctBy { it.photos }
+                shown.forEach { step ->
                     val claimed = step.photos in hope.claimedSteps
                     val isNext = step == next
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(22.dp)
                                 .clip(CircleShape)
                                 .background(if (claimed) palette.accent else palette.surfaceHigh),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (claimed) {
-                                Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(11.dp))
+                                Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(12.dp))
                             } else {
-                                Text(
-                                    (HopeMilestones.steps.indexOf(step) + 1).toString(),
-                                    color = palette.muted,
-                                    fontSize = 9.sp,
-                                )
+                                Text((HopeMilestones.steps.indexOf(step) + 1).toString(), color = palette.muted, fontSize = 9.sp)
                             }
                         }
-                        Spacer(Modifier.size(9.dp))
+                        Spacer(Modifier.size(10.dp))
                         Text(
                             step.title,
-                            color = if (claimed || isNext) palette.text else palette.muted,
+                            color = palette.text,
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            if (claimed) "получена" else if (isNext) "следующая" else "впереди",
+                            if (claimed) "получена" else "следующая",
                             color = if (isNext) palette.accent else palette.muted,
                             fontSize = 10.sp,
                         )
+                    }
+                    if (isNext) {
+                        val previous = current?.photos ?: 0
+                        val left = (step.photos - stats.total).coerceAtLeast(0)
+                        val span = (step.photos - previous).coerceAtLeast(1)
+                        val done = (stats.total - previous).coerceIn(0, span)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("ещё $left фото", color = palette.accent, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.surfaceHigh),
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(done.toFloat() / span)
+                                    .height(6.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.accent),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }
@@ -481,7 +456,7 @@ fun ProfileScreen(
 
         Spacer(Modifier.height(18.dp))
         Text(
-            "Маленькие воспоминания, большие чувства.",
+            "by CuteTool!!!",
             color = palette.muted,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.CenterHorizontally),

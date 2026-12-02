@@ -81,6 +81,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setWatermark(enabled: Boolean) = prefs.setWatermark(enabled)
 
+    fun setFontChoice(choice: Int) = prefs.setFontChoice(choice)
+
     fun setName(name: String) = prefs.setName(name)
 
     fun usePhotoAsAvatar(id: Long) = prefs.setAvatarPhoto(id)
@@ -122,13 +124,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ): MemoryEntity = withContext(Dispatchers.Default) {
         val vibe = Vibes.byId(vibeId)
         val processed = VibeProcessor.process(source, vibe)
+        val marked = VibeProcessor.process(source, vibe, watermark = true)
         val stamp = System.currentTimeMillis()
         val file = File(container.filesDir, "memories/sw_$stamp.jpg")
+        val markedFile = File(container.filesDir, "memories/sw_${stamp}_w.jpg")
         val size = VibeProcessor.saveJpeg(processed, file)
+        VibeProcessor.saveJpeg(marked, markedFile)
         val rotate = Random()
         val special = if (rotate.nextDouble() < SPECIAL_CHANCE) 1 else 0
         val entity = MemoryEntity(
             filePath = file.absolutePath,
+            watermarkedPath = markedFile.absolutePath,
             createdAt = stamp,
             lat = location?.latitude,
             lon = location?.longitude,
@@ -139,6 +145,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         val id = repository.add(entity)
         processed.recycle()
+        marked.recycle()
         val saved = entity.copy(id = id)
         if (location != null) {
             viewModelScope.launch {
@@ -202,9 +209,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             TopStat(it.key, percent(it.value, total), it.value)
         }
 
-        val vibeStats = (0..9).map { vibeId ->
-            val count = memories.count { it.vibeId == vibeId }
-            VibeStat(vibeId, count, percent(count, total))
+        val vibeStats = Vibes.all.map { vibe ->
+            val count = memories.count { it.vibeId == vibe.id }
+            VibeStat(vibe.id, count, percent(count, total))
         }.filter { it.count > 0 }.sortedByDescending { it.count }
 
         val now = System.currentTimeMillis()

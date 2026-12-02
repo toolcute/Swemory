@@ -65,6 +65,7 @@ class MemoryRepository(
             prefs.setHeaderPhoto(null)
         }
         runCatching { File(memory.filePath).delete() }
+        memory.watermarkedPath?.let { runCatching { File(it).delete() } }
         DeleteResult.Ok
     }
 

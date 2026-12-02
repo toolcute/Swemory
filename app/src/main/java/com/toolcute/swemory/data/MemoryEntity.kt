@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 data class MemoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val filePath: String,
+    val watermarkedPath: String? = null,
     val createdAt: Long,
     val lat: Double? = null,
     val lon: Double? = null,

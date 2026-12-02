@@ -165,7 +165,7 @@ object ProfileCardRenderer {
         }
         val date = SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(Date(profile.firstLaunch))
         canvas.drawText("первый день · $date", 540f, 1092f, sub)
-        canvas.drawText("сделано в Swemory · v1.9", 540f, 1192f, sub.also { it.textSize = 24f })
+        canvas.drawText("сделано в Swemory · v1.1", 540f, 1192f, sub.also { it.textSize = 24f })
 
         val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.accent }
         canvas.drawCircle(135f, 1240f, 26f, logoPaint)

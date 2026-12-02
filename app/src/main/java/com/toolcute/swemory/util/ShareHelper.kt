@@ -12,8 +12,18 @@ import java.io.FileOutputStream
 
 object ShareHelper {
 
-    fun shareMemory(context: Context, original: File, watermark: Boolean, vibeTitle: String) {
-        val file = if (watermark) watermarkedCopy(context, original) else original
+    fun shareMemory(
+        context: Context,
+        original: File,
+        watermarked: File?,
+        watermark: Boolean,
+        vibeTitle: String,
+    ) {
+        val file = when {
+            watermark && watermarked != null && watermarked.exists() -> watermarked
+            watermark -> watermarkedCopy(context, original)
+            else -> original
+        }
         shareFile(context, file, "Воспоминание · $vibeTitle")
     }
 

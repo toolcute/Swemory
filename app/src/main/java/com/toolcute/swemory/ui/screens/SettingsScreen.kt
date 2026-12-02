@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ import com.toolcute.swemory.ui.components.SwemorySwitch
 import com.toolcute.swemory.ui.components.VibeDot
 import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
+import com.toolcute.swemory.ui.theme.SwemoryFont
 import com.toolcute.swemory.ui.theme.SwemoryThemes
 import com.toolcute.swemory.util.ShareHelper
 import com.toolcute.swemory.util.UpdateChecker
@@ -146,6 +148,47 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         HorizontalDivider(color = palette.border.copy(alpha = 0.4f))
                     }
                 }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Шрифт")
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Плотность букв. Новый шрифт включён по умолчанию и меняется сразу.",
+            color = palette.muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FontChoiceCard(
+                    label = "Старый",
+                    family = SwemoryFont,
+                    weight = FontWeight.Normal,
+                    selected = settings.fontChoice == 0,
+                    onClick = { viewModel.setFontChoice(0) },
+                    modifier = Modifier.weight(1f),
+                )
+                FontChoiceCard(
+                    label = "Обычный",
+                    family = SwemoryFont,
+                    weight = FontWeight.ExtraBold,
+                    selected = settings.fontChoice == 1,
+                    onClick = { viewModel.setFontChoice(1) },
+                    modifier = Modifier.weight(1f),
+                )
+                FontChoiceCard(
+                    label = "Системный",
+                    family = FontFamily.Default,
+                    weight = FontWeight.Bold,
+                    selected = settings.fontChoice == 2,
+                    onClick = { viewModel.setFontChoice(2) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -352,6 +395,46 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             color = palette.muted,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+    }
+}
+
+@Composable
+private fun FontChoiceCard(
+    label: String,
+    family: FontFamily,
+    weight: FontWeight,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalSwemory.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) palette.accent.copy(alpha = 0.13f) else palette.surfaceHigh.copy(alpha = 0.45f))
+            .border(
+                if (selected) 1.5.dp else 1.dp,
+                if (selected) palette.accent.copy(alpha = 0.7f) else palette.border.copy(alpha = 0.5f),
+                RoundedCornerShape(16.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "Аа",
+            color = if (selected) palette.accent else palette.text,
+            fontFamily = family,
+            fontWeight = weight,
+            fontSize = 25.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            label,
+            color = if (selected) palette.text else palette.muted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
         )
     }
 }

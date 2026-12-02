@@ -232,65 +232,75 @@ val SwemoryFont = FontFamily(
     font(800, FontWeight.ExtraBold),
 )
 
-val SwemoryTypography = Typography(
+private fun buildTypography(
+    family: FontFamily,
+    bodyWeight: FontWeight,
+    titleWeight: FontWeight,
+): Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = SwemoryFont,
-        fontWeight = FontWeight.ExtraBold,
+        fontFamily = family,
+        fontWeight = titleWeight,
         fontSize = 34.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.6).sp,
     ),
     displayMedium = TextStyle(
-        fontFamily = SwemoryFont,
-        fontWeight = FontWeight.ExtraBold,
+        fontFamily = family,
+        fontWeight = titleWeight,
         fontSize = 28.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.4).sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = SwemoryFont,
-        fontWeight = FontWeight.ExtraBold,
+        fontFamily = family,
+        fontWeight = titleWeight,
         fontSize = 22.sp,
         lineHeight = 27.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = SwemoryFont,
-        fontWeight = FontWeight.ExtraBold,
+        fontFamily = family,
+        fontWeight = titleWeight,
         fontSize = 19.sp,
         lineHeight = 24.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = SwemoryFont,
+        fontFamily = family,
         fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 21.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = SwemoryFont,
-        fontWeight = FontWeight.Medium,
+        fontFamily = family,
+        fontWeight = bodyWeight,
         fontSize = 15.sp,
         lineHeight = 21.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = SwemoryFont,
-        fontWeight = FontWeight.Medium,
+        fontFamily = family,
+        fontWeight = bodyWeight,
         fontSize = 13.sp,
         lineHeight = 18.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = SwemoryFont,
+        fontFamily = family,
         fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 16.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = SwemoryFont,
+        fontFamily = family,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.2.sp,
     ),
 )
+
+fun swemoryTypography(choice: Int): Typography = when (choice) {
+    0 -> buildTypography(SwemoryFont, FontWeight.Normal, FontWeight.Bold)
+    2 -> buildTypography(FontFamily.Default, FontWeight.Medium, FontWeight.Bold)
+    else -> buildTypography(SwemoryFont, FontWeight.Bold, FontWeight.ExtraBold)
+}
 
 val SwemoryShapes = androidx.compose.material3.Shapes(
     extraSmall = RoundedCornerShape(10.dp),
@@ -354,7 +364,7 @@ fun SwemoryTheme(settings: AppSettings, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSwemory provides palette) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = SwemoryTypography,
+            typography = swemoryTypography(settings.fontChoice),
             shapes = SwemoryShapes,
             content = content,
         )

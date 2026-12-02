@@ -135,7 +135,7 @@ fun PantryScreen(
                         )
                         Spacer(Modifier.size(5.dp))
                         Text(
-                            "Надежда ${hope.balance}",
+                            "${hope.balance}",
                             color = palette.text,
                             style = MaterialTheme.typography.labelSmall,
                         )
