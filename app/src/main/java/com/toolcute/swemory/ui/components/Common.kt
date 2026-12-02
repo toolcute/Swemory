@@ -168,6 +168,7 @@ fun IconCircleButton(
 }
 
 private fun vibeDrawable(vibeId: Int): Int? = when (vibeId) {
+    2 -> R.drawable.vibe_solnecny
     3 -> R.drawable.vibe_nochnoy
     4 -> R.drawable.vibe_nezny
     6 -> R.drawable.vibe_svezhy
