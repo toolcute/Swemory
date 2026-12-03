@@ -216,7 +216,6 @@ fun PantryScreen(
             onDismiss = { showHope = false },
             onAssign = { id -> viewModel.assignHope(id) },
             onExchange = { first, second -> viewModel.exchangeTwo(first, second) },
-            onApply = { first, second, target -> viewModel.applyTwo(first, second, target) },
         )
     }
 }
@@ -461,7 +460,7 @@ private fun CarouselMeta(memory: MemoryEntity, modifier: Modifier = Modifier) {
                         modifier = Modifier.size(11.dp),
                     )
                     Text(
-                        if (memory.specialMarks > 1) "x2" else "особое",
+                        "особое",
                         color = Color(0xFFF6D7B8),
                         fontSize = 9.sp,
                         modifier = Modifier.padding(start = 4.dp),

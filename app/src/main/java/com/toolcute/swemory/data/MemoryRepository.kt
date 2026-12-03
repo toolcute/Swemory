@@ -22,6 +22,8 @@ class MemoryRepository(
 
     suspend fun allMemories(): List<MemoryEntity> = dao.getAll()
 
+    suspend fun count(): Int = dao.count()
+
     suspend fun get(id: Long): MemoryEntity? = dao.getById(id)
 
     suspend fun add(memory: MemoryEntity): Long {
@@ -50,12 +52,6 @@ class MemoryRepository(
             HopeResult.Ok
         }
     }
-
-    suspend fun applyTwoToOne(firstId: Long, secondId: Long, targetId: Long): HopeResult =
-        hopeMutex.withLock {
-            if (!dao.applyTwoToTarget(firstId, secondId, targetId)) HopeResult.InvalidSelection
-            else HopeResult.Ok
-        }
 
     suspend fun delete(memory: MemoryEntity): DeleteResult = deleteMutex.withLock {
         if (memory.specialMarks > 0) return@withLock DeleteResult.Special

@@ -64,26 +64,7 @@ interface MemoryDao {
         return true
     }
 
-    /**
-     * Moves two special marks from two donor photos onto one ordinary photo.
-     * The target receives two marks, the donors lose one each.
-     */
-    @Transaction
-    suspend fun applyTwoToTarget(firstDonorId: Long, secondDonorId: Long, targetId: Long): Boolean {
-        if (firstDonorId == secondDonorId) return false
-        if (targetId == firstDonorId || targetId == secondDonorId) return false
-        val first = getById(firstDonorId) ?: return false
-        val second = getById(secondDonorId) ?: return false
-        val target = getById(targetId) ?: return false
-        if (first.specialMarks < 1 || second.specialMarks < 1) return false
-        if (target.specialMarks != 0) return false
-        setSpecialMarks(firstDonorId, first.specialMarks - 1)
-        setSpecialMarks(secondDonorId, second.specialMarks - 1)
-        setSpecialMarks(targetId, 2)
-        return true
-    }
-
     companion object {
-        const val MAX_SPECIAL_MARKS = 2
+        const val MAX_SPECIAL_MARKS = 1
     }
 }

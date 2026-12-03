@@ -3,10 +3,16 @@ package com.toolcute.swemory.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Canvas
+import android.graphics.PointF
 import android.graphics.Paint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,10 +35,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +53,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.toolcute.swemory.ui.components.AccentButton
+import com.toolcute.swemory.ui.components.SwemoryCenterCard
+import com.toolcute.swemory.ui.components.VibeIcon
+import com.toolcute.swemory.ui.formatShortDay
+import java.io.File
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.components.GlassPill
@@ -60,7 +75,7 @@ import org.osmdroid.views.overlay.Overlay
 import kotlin.math.round
 
 @Composable
-fun MapScreen(viewModel: MainViewModel) {
+fun MapScreen(viewModel: MainViewModel, onOpenPhoto: (Long) -> Unit) {
     val palette = LocalSwemory.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -95,6 +110,7 @@ fun MapScreen(viewModel: MainViewModel) {
             controller.setCenter(GeoPoint(48.0, 40.0))
         }
     }
+    var selectedCluster by remember { mutableStateOf<List<MemoryEntity>?>(null) }
     val heat = remember { HeatOverlay(context.resources.displayMetrics.density) }
 
     LaunchedEffect(Unit) {
@@ -119,6 +135,32 @@ fun MapScreen(viewModel: MainViewModel) {
             lifecycleOwner.lifecycle.removeObserver(observer)
             mapView.onDetach()
         }
+    }
+
+    val locatedState = rememberUpdatedState(located)
+    DisposableEffect(mapView) {
+        var downX = 0f
+        var downY = 0f
+        var downAt = 0L
+        mapView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    downAt = System.currentTimeMillis()
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val moved = kotlin.math.hypot(event.x - downX, event.y - downY)
+                    if (moved < 26f && System.currentTimeMillis() - downAt < 360L) {
+                        findClusterAt(mapView, locatedState.value, event.x, event.y)?.let {
+                            selectedCluster = it
+                        }
+                    }
+                }
+            }
+            false
+        }
+        onDispose { mapView.setOnTouchListener(null) }
     }
 
     LaunchedEffect(palette.id) {
@@ -268,6 +310,17 @@ fun MapScreen(viewModel: MainViewModel) {
             }
         }
     }
+
+    selectedCluster?.let { cluster ->
+        MapClusterDialog(
+            cluster = cluster,
+            onDismiss = { selectedCluster = null },
+            onOpenPhoto = { id ->
+                selectedCluster = null
+                onOpenPhoto(id)
+            },
+        )
+    }
 }
 
 /**
@@ -283,6 +336,7 @@ private class EsriTileSource(name: String, private val url: String) :
     }
 }
 
+
 /**
  * A soft thermal style layer, drawn from the photos that have coordinates.
  * Nearby photos melt into one glow, like in Google Photos.
@@ -292,7 +346,8 @@ private class HeatOverlay(private val density: Float) : Overlay() {
     var color: Int = 0xFFF2B392.toInt()
 
     override fun draw(canvas: Canvas, mapView: MapView, shadow: Boolean) {
-        if (shadow || points.isEmpty()) return
+        if (shadow) return
+        if (points.isEmpty()) return
         val zoom = mapView.zoomLevelDouble
         val step = when {
             zoom < 4.5 -> 1.0
@@ -328,4 +383,114 @@ private class HeatOverlay(private val density: Float) : Overlay() {
 
     private fun withAlpha(argb: Int, alpha: Int): Int =
         (argb and 0x00FFFFFF) or (alpha shl 24)
+}
+
+private fun findClusterAt(
+    mapView: MapView,
+    points: List<MemoryEntity>,
+    tapX: Float,
+    tapY: Float,
+): List<MemoryEntity>? {
+    if (points.isEmpty()) return null
+    val zoom = mapView.zoomLevelDouble
+    val step = when {
+        zoom < 4.5 -> 1.0
+        zoom < 7.0 -> 0.25
+        zoom < 10.0 -> 0.06
+        else -> 0.008
+    }
+    val density = mapView.resources.displayMetrics.density
+    val radiusBoost = (0.4f + zoom.toFloat() / 15f).coerceIn(0.4f, 1.35f)
+    val groups = points.groupBy { memory ->
+        val lat = memory.lat ?: 0.0
+        val lon = memory.lon ?: 0.0
+        round(lat / step) * step to round(lon / step) * step
+    }
+    return groups.values
+        .mapNotNull { list ->
+            val anchor = list.firstOrNull() ?: return@mapNotNull null
+            val lat = anchor.lat ?: return@mapNotNull null
+            val lon = anchor.lon ?: return@mapNotNull null
+            val point = mapView.projection.toPixels(GeoPoint(lat, lon), null) ?: return@mapNotNull null
+            val radius = (density * (16f + list.size.coerceAtMost(10) * 2.2f) * radiusBoost)
+                .coerceAtMost(140f)
+            val distance = kotlin.math.hypot(point.x - tapX, point.y - tapY)
+            if (distance <= radius) list to distance else null
+        }
+        .minByOrNull { it.second }
+        ?.first
+}
+
+@Composable
+private fun MapClusterDialog(
+    cluster: List<MemoryEntity>,
+    onDismiss: () -> Unit,
+    onOpenPhoto: (Long) -> Unit,
+) {
+    val palette = LocalSwemory.current
+    val pager = rememberPagerState(pageCount = { cluster.size })
+    val current = cluster.getOrNull(pager.currentPage) ?: cluster.first()
+    SwemoryCenterCard(
+        onDismiss = onDismiss,
+        title = "Воспоминания здесь",
+        subtitle = "${cluster.size} фото в этом месте",
+    ) {
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth().height(330.dp),
+        ) { page ->
+            val item = cluster[page]
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.surfaceHigh)
+                    .clickable { onOpenPhoto(item.id) },
+            ) {
+                AsyncImage(
+                    model = File(item.filePath),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.5f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = 0.7f),
+                            ),
+                        ),
+                )
+                Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                    Text(formatShortDay(item.createdAt), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        listOfNotNull(item.city, item.country).joinToString(", ").ifBlank { "маленькое воспоминание" },
+                        color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                Row(
+                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+                ) {
+                    VibeIcon(item.vibeId, 16.dp)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${pager.currentPage + 1} из ${cluster.size}",
+                color = palette.muted,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.weight(1f),
+            )
+            AccentButton(
+                text = "Открыть",
+                onClick = { onOpenPhoto(current.id) },
+            )
+        }
+    }
 }

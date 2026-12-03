@@ -120,7 +120,7 @@ class SwemoryWidgetProvider : AppWidgetProvider() {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent },
             )
 
-            val inset = size * 0.095f
+            val inset = size * 0.06f
             val inner = RectF(inset, inset, size - inset, size - inset)
             val innerRadius = size * 0.13f
             val clip = Path().apply {

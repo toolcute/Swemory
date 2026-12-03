@@ -13,6 +13,7 @@ data class AppSettings(
     val betaOverlay: Boolean = true,
     val watermark: Boolean = true,
     val fontChoice: Int = 1,
+    val iconStyle: Int = 0,
 )
 
 data class UserProfile(
@@ -66,6 +67,7 @@ class Prefs(context: Context) {
         betaOverlay = prefs.getBoolean("film_enabled", true),
         watermark = prefs.getBoolean("watermark", true),
         fontChoice = prefs.getInt("font_choice", 1),
+        iconStyle = prefs.getInt("icon_style", 0),
     )
 
     private fun readProfile(): UserProfile {
@@ -120,6 +122,8 @@ class Prefs(context: Context) {
 
     fun setFontChoice(choice: Int) = updateSettings { copy(fontChoice = choice.coerceIn(0, 2)) }
 
+    fun setIconStyle(style: Int) = updateSettings { copy(iconStyle = style.coerceIn(0, 1)) }
+
     private fun updateSettings(block: AppSettings.() -> AppSettings) {
         val updated = _settings.value.block()
         prefs.edit()
@@ -128,6 +132,7 @@ class Prefs(context: Context) {
             .putBoolean("film_enabled", updated.betaOverlay)
             .putBoolean("watermark", updated.watermark)
             .putInt("font_choice", updated.fontChoice)
+            .putInt("icon_style", updated.iconStyle)
             .apply()
         _settings.value = updated
     }

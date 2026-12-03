@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.SwemoryRoot
 import com.toolcute.swemory.ui.theme.SwemoryTheme
+import com.toolcute.swemory.util.LauncherIconSwitcher
 
 class MainActivity : ComponentActivity() {
 
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        LauncherIconSwitcher.apply(this, viewModel.settings.value.iconStyle == 1)
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             SwemoryTheme(settings) {

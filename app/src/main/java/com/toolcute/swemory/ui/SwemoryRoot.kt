@@ -83,7 +83,7 @@ fun SwemoryRoot(viewModel: MainViewModel) {
                 )
             }
             composable("map") {
-                MapScreen(viewModel = viewModel)
+                MapScreen(viewModel = viewModel, onOpenPhoto = { id -> nav.navigate("viewer/$id") })
             }
             composable("me") {
                 ProfileScreen(

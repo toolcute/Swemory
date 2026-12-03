@@ -71,15 +71,6 @@ fun MemoryTile(
                     tint = Color(0xFFF6D7B8),
                     modifier = Modifier.size(9.dp),
                 )
-                if (memory.specialMarks > 1) {
-                    Text(
-                        "x2",
-                        color = Color(0xFFF6D7B8),
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 2.dp),
-                    )
-                }
             }
         }
         if (selected) {

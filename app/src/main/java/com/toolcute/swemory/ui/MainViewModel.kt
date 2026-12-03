@@ -11,6 +11,7 @@ import com.toolcute.swemory.data.HopeMilestones
 import com.toolcute.swemory.data.HopeResult
 import com.toolcute.swemory.data.HopeState
 import com.toolcute.swemory.data.MemoryEntity
+import com.toolcute.swemory.data.SpecialChance
 import com.toolcute.swemory.data.UserProfile
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.image.AvatarStore
@@ -53,6 +54,10 @@ data class MemoryStats(
     val lastDate: Long? = null,
     val daysActive: Int = 0,
     val photosToday: Int = 0,
+    val weekdayBreakdown: List<TopStat> = emptyList(),
+    val hourBreakdown: List<TopStat> = emptyList(),
+    val cityBreakdown: List<TopStat> = emptyList(),
+    val countryBreakdown: List<TopStat> = emptyList(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -82,6 +87,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setWatermark(enabled: Boolean) = prefs.setWatermark(enabled)
 
     fun setFontChoice(choice: Int) = prefs.setFontChoice(choice)
+
+    fun setIconStyle(style: Int) {
+        prefs.setIconStyle(style)
+        com.toolcute.swemory.util.LauncherIconSwitcher.apply(getApplication(), style == 1)
+    }
 
     fun setName(name: String) = prefs.setName(name)
 
@@ -122,6 +132,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         hintVibeId: Int,
         location: Location?,
     ): MemoryEntity = withContext(Dispatchers.Default) {
+        val totalBefore = repository.count()
         val vibe = Vibes.byId(vibeId)
         val processed = VibeProcessor.process(source, vibe)
         val marked = VibeProcessor.process(source, vibe, watermark = true)
@@ -131,7 +142,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val size = VibeProcessor.saveJpeg(processed, file)
         VibeProcessor.saveJpeg(marked, markedFile)
         val rotate = Random()
-        val special = if (rotate.nextDouble() < SPECIAL_CHANCE) 1 else 0
+        val special = if (rotate.nextDouble() < SpecialChance.forNextPhoto(totalBefore)) 1 else 0
         val entity = MemoryEntity(
             filePath = file.absolutePath,
             watermarkedPath = markedFile.absolutePath,
@@ -162,9 +173,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun exchangeTwo(first: Long, second: Long): HopeResult =
         repository.exchangeTwoForHope(first, second)
-
-    suspend fun applyTwo(first: Long, second: Long, target: Long): HopeResult =
-        repository.applyTwoToOne(first, second, target)
 
     suspend fun delete(memory: MemoryEntity): com.toolcute.swemory.data.DeleteResult =
         repository.delete(memory)
@@ -209,6 +217,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             TopStat(it.key, percent(it.value, total), it.value)
         }
 
+        val weekdayBreakdown = weekdayCounts.entries
+            .sortedByDescending { it.value }
+            .map { TopStat(it.key, percent(it.value, total), it.value) }
+        val hourBreakdown = hourCounts.entries
+            .sortedByDescending { it.value }
+            .map { TopStat("${it.key.toString().padStart(2, '0')}:00", percent(it.value, total), it.value) }
+        val cityBreakdown = cityCounts.entries
+            .sortedByDescending { it.value }
+            .map { TopStat(it.key, percent(it.value, total), it.value) }
+        val countryBreakdown = countryCounts.entries
+            .sortedByDescending { it.value }
+            .map { TopStat(it.key, percent(it.value, total), it.value) }
+
         val vibeStats = Vibes.all.map { vibe ->
             val count = memories.count { it.vibeId == vibe.id }
             VibeStat(vibe.id, count, percent(count, total))
@@ -238,6 +259,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             lastDate = last,
             daysActive = daysActive,
             photosToday = memories.count { it.createdAt >= todayStart },
+            weekdayBreakdown = weekdayBreakdown,
+            hourBreakdown = hourBreakdown,
+            cityBreakdown = cityBreakdown,
+            countryBreakdown = countryBreakdown,
         )
     }
 
@@ -246,8 +271,4 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun percent(value: Int, total: Int): Int =
         if (total <= 0) 0 else (value.toDouble() / total * 100.0).roundToInt()
 
-    companion object {
-        /** Intentional: about 0.85 % of photos become special on their own. */
-        const val SPECIAL_CHANCE = 0.0085
-    }
 }

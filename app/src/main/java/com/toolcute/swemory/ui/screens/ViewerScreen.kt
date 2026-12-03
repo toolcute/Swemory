@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +62,7 @@ import com.toolcute.swemory.ui.components.KeyValueRow
 import com.toolcute.swemory.ui.components.SwemoryDialog
 import com.toolcute.swemory.ui.components.SwemoryCenterCard
 import com.toolcute.swemory.ui.components.SwemorySwitch
-import com.toolcute.swemory.ui.components.VibeChip
+import com.toolcute.swemory.ui.components.VibeIcon
 import com.toolcute.swemory.ui.components.WatermarkBadge
 import com.toolcute.swemory.ui.formatCoordinates
 import com.toolcute.swemory.ui.formatDateTime
@@ -85,10 +89,11 @@ fun ViewerScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val hope by viewModel.hope.collectAsStateWithLifecycle()
     val deletion by viewModel.deletion.collectAsStateWithLifecycle()
-    val memory = memories.firstOrNull { it.id == memoryId }
-    val displayFile = memory?.let {
-        if (settings.watermark && it.watermarkedPath != null) File(it.watermarkedPath) else File(it.filePath)
+    val startIndex = remember(memoryId, memories.size) {
+        memories.indexOfFirst { it.id == memoryId }.coerceAtLeast(0)
     }
+    val pagerState = rememberPagerState(initialPage = startIndex) { memories.size }
+    val memory = memories.getOrNull(pagerState.currentPage)
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var showInfo by remember { mutableStateOf(false) }
@@ -146,7 +151,7 @@ fun ViewerScreen(
     }
 
     Box(Modifier.fillMaxSize().background(palette.bg)) {
-        if (memory == null) {
+        if (memories.isEmpty()) {
             Text("Воспоминание не найдено", color = palette.muted, modifier = Modifier.align(Alignment.Center))
         } else {
             Column(
@@ -154,28 +159,43 @@ fun ViewerScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp)
-                        .clip(RoundedCornerShape(22.dp)),
-                ) {
-                    AsyncImage(
-                        model = displayFile,
-                        contentDescription = "Воспоминание",
-                        contentScale = ContentScale.FillWidth,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)),
-                    )
-                    if (settings.watermark && memory.watermarkedPath == null) {
-                        WatermarkBadge(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(12.dp),
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                ) { page ->
+                    val item = memories.getOrNull(page) ?: return@HorizontalPager
+                    val file = remember(item.id, settings.watermark) {
+                        if (settings.watermark && item.watermarkedPath != null) {
+                            File(item.watermarkedPath)
+                        } else {
+                            File(item.filePath)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp)
+                            .clip(RoundedCornerShape(22.dp)),
+                    ) {
+                        AsyncImage(
+                            model = file,
+                            contentDescription = "Воспоминание",
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier.fillMaxSize(),
                         )
+                        if (settings.watermark && item.watermarkedPath == null) {
+                            WatermarkBadge(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(12.dp),
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                VibeChip(vibeId = memory.vibeId)
+                memory?.let {
+                    ViewerVibePill(vibeId = it.vibeId)
+                }
             }
         }
 
@@ -314,11 +334,7 @@ fun ViewerScreen(
             }
             KeyValueRow(
                 "Статус",
-                when {
-                    memory.specialMarks >= 2 -> "Особое воспоминание · x2"
-                    memory.specialMarks == 1 -> "Особое воспоминание"
-                    else -> "Обычное воспоминание"
-                },
+                if (memory.specialMarks > 0) "Особое воспоминание" else "Обычное воспоминание",
             )
             KeyValueRow("Место", memoryPlace(memory.city, memory.country) ?: if (memory.lat != null) "координаты сохранены" else "нет геометки")
             if (memory.lat != null && memory.lon != null) {
@@ -327,9 +343,6 @@ fun ViewerScreen(
             KeyValueRow("Разрешение", "320 × 320 · 1:1")
             KeyValueRow("Размер", formatSize(memory.sizeBytes))
             KeyValueRow("Удаления", "${deletion.remaining} из ${deletion.limit} на этой неделе")
-            if (memory.hintVibeId != null && memory.hintVibeId != memory.vibeId) {
-                KeyValueRow("Подсказка обманула", Vibes.byId(memory.hintVibeId).title)
-            }
             Spacer(Modifier.height(10.dp))
             if (memory.specialMarks < 2 && hope.balance > 0) {
                 AccentButton(
@@ -422,6 +435,41 @@ fun ViewerScreen(
                 },
                 onDismiss = { confirmDelete = false },
             )
+        }
+    }
+}
+
+@Composable
+private fun ViewerVibePill(vibeId: Int) {
+    val palette = LocalSwemory.current
+    val vibe = com.toolcute.swemory.data.Vibes.byId(vibeId)
+    var expanded by remember { mutableStateOf(false) }
+    val iconSize by animateDpAsState(if (expanded) 34.dp else 16.dp, label = "viewerVibeIcon")
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            kotlinx.coroutines.delay(10_000)
+            expanded = false
+        }
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(palette.surfaceHigh.copy(alpha = 0.92f))
+            .clickable { expanded = !expanded }
+            .animateContentSize()
+            .padding(horizontal = if (expanded) 16.dp else 12.dp, vertical = if (expanded) 10.dp else 7.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            VibeIcon(vibeId, iconSize)
+            Spacer(Modifier.size(if (expanded) 10.dp else 6.dp))
+            if (expanded) {
+                Column {
+                    Text(vibe.title, color = palette.text, style = MaterialTheme.typography.titleMedium)
+                    Text("Вайб этого фото!", color = palette.muted, fontSize = 10.sp)
+                }
+            } else {
+                Text(vibe.title, color = palette.text, style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

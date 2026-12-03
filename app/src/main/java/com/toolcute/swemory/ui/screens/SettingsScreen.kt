@@ -1,5 +1,6 @@
 package com.toolcute.swemory.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.toolcute.swemory.BuildConfig
+import com.toolcute.swemory.R
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.components.AccentButton
@@ -187,6 +190,37 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                     weight = FontWeight.Bold,
                     selected = settings.fontChoice == 2,
                     onClick = { viewModel.setFontChoice(2) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle("Иконка")
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Как Swemory выглядит на домашнем экране.",
+            color = palette.muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                IconStyleCard(
+                    label = "Тёмная",
+                    white = false,
+                    selected = settings.iconStyle == 0,
+                    onClick = { viewModel.setIconStyle(0) },
+                    modifier = Modifier.weight(1f),
+                )
+                IconStyleCard(
+                    label = "Белая",
+                    white = true,
+                    selected = settings.iconStyle == 1,
+                    onClick = { viewModel.setIconStyle(1) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -395,6 +429,51 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             color = palette.muted,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+    }
+}
+
+@Composable
+private fun IconStyleCard(
+    label: String,
+    white: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalSwemory.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) palette.accent.copy(alpha = 0.13f) else palette.surfaceHigh.copy(alpha = 0.45f))
+            .border(
+                if (selected) 1.5.dp else 1.dp,
+                if (selected) palette.accent.copy(alpha = 0.7f) else palette.border.copy(alpha = 0.5f),
+                RoundedCornerShape(18.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (white) Color.White else Color(0xFF1B120E))
+                .border(1.dp, palette.border.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = label,
+                modifier = Modifier.fillMaxSize().padding(2.dp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            label,
+            color = if (selected) palette.text else palette.muted,
+            style = MaterialTheme.typography.labelSmall,
         )
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,7 +93,6 @@ private data class SavedNote(
     val id: Long,
     val vibeId: Int,
     val size: Long,
-    val lied: Boolean,
 )
 
 @Composable
@@ -129,6 +129,7 @@ fun CameraScreen(
     var hintExpanded by remember { mutableStateOf(false) }
     val hintIconSize by animateDpAsState(if (hintExpanded) 34.dp else 18.dp, label = "hintIcon")
     var savedNote by remember { mutableStateOf<SavedNote?>(null) }
+    var specialMoment by remember { mutableStateOf(false) }
     var permissionAsked by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -214,6 +215,13 @@ fun CameraScreen(
         if (savedNote != null) {
             delay(3_200)
             savedNote = null
+        }
+    }
+
+    LaunchedEffect(specialMoment) {
+        if (specialMoment) {
+            delay(3_000)
+            specialMoment = false
         }
     }
 
@@ -321,7 +329,7 @@ fun CameraScreen(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                "Возможный вайб · может ошибаться",
+                                "Вайб этого кадра",
                                 color = palette.muted,
                                 fontSize = 9.sp,
                             )
@@ -394,7 +402,6 @@ fun CameraScreen(
                                 append(Vibes.byId(note.vibeId).title)
                                 append(" · ")
                                 append(formatSize(note.size))
-                                if (note.lied) append(" · вайб обманул")
                             },
                             color = palette.text,
                             style = MaterialTheme.typography.labelSmall,
@@ -439,7 +446,7 @@ fun CameraScreen(
                         .clickable(enabled = !processing && hasCameraPermission && !cameraError) {
                             if (processing) return@clickable
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            val actual = chooseActual(viewModel, hintId, random)
+                            val actual = hintId
                             processing = true
                             controller.takePicture(
                                 ContextCompat.getMainExecutor(context),
@@ -470,9 +477,12 @@ fun CameraScreen(
                                                 id = saved.id,
                                                 vibeId = actual,
                                                 size = saved.sizeBytes,
-                                                lied = actual != saved.hintVibeId,
                                             )
                                             processing = false
+                                            if (saved.specialMarks > 0) {
+                                                specialMoment = true
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            }
                                             if (viewModel.consumeHeaderCaptureRequest()) {
                                                 viewModel.setHeaderPhoto(saved.id)
                                                 onHeaderCaptured?.invoke()
@@ -524,6 +534,42 @@ fun CameraScreen(
                 color = palette.muted,
                 style = MaterialTheme.typography.labelSmall,
             )
+        }
+
+        AnimatedVisibility(
+            visible = specialMoment,
+            enter = fadeIn() + scaleIn(initialScale = 0.86f),
+            exit = fadeOut(),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(palette.accent.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        SwemoryIcons.Sparkle,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(52.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    GlassPill {
+                        Text(
+                            "Особое воспоминание",
+                            color = palette.text,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Редкий кадр в пантри",
+                        color = palette.muted,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
         }
     }
 }
@@ -586,18 +632,3 @@ private fun pickHint(viewModel: MainViewModel, random: Random): Int {
     return Vibes.pick(themeVibe, settings.favouriteVibeId, random)
 }
 
-private fun chooseActual(viewModel: MainViewModel, hint: Int, random: Random): Int {
-    if (random.nextFloat() >= 0.12f) return hint
-    val settings = viewModel.settings.value
-    val themeVibe = com.toolcute.swemory.ui.theme.SwemoryThemes
-        .getOrElse(settings.themeId) { com.toolcute.swemory.ui.theme.SwemoryThemes[0] }
-        .vibeId
-    var actual = Vibes.pick(themeVibe, settings.favouriteVibeId, random)
-    var guard = 0
-    while (actual == hint && guard < 10) {
-        actual = Vibes.pick(themeVibe, settings.favouriteVibeId, random)
-        guard++
-    }
-    if (actual == hint) actual = (hint + 1 + random.nextInt(9)) % 10
-    return actual
-}

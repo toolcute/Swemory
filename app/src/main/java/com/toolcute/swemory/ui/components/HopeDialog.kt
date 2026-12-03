@@ -53,7 +53,7 @@ import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import kotlinx.coroutines.launch
 
-private enum class HopeMode { Menu, Assign, Exchange, ApplyDonors, ApplyTarget }
+private enum class HopeMode { Menu, Assign, Exchange }
 
 @Composable
 fun HopeDialog(
@@ -62,13 +62,11 @@ fun HopeDialog(
     onDismiss: () -> Unit,
     onAssign: suspend (Long) -> HopeResult,
     onExchange: suspend (Long, Long) -> HopeResult,
-    onApply: suspend (Long, Long, Long) -> HopeResult,
 ) {
     val palette = LocalSwemory.current
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(HopeMode.Menu) }
     var selected by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var donors by remember { mutableStateOf<List<Long>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
@@ -76,15 +74,11 @@ fun HopeDialog(
         HopeMode.Menu -> "Надежда"
         HopeMode.Assign -> "Назначить Надежду"
         HopeMode.Exchange -> "Обмен на Надежду"
-        HopeMode.ApplyDonors -> "Две метки для одного"
-        HopeMode.ApplyTarget -> "Выберите тихое фото"
     }
     val subtitle = when (mode) {
         HopeMode.Menu -> "${hope.balance} свободных меток на руках"
         HopeMode.Assign -> "Метка останется на фото навсегда"
         HopeMode.Exchange -> "Выберите два особых фото, по одной метке с каждого"
-        HopeMode.ApplyDonors -> "Шаг 1 из 2: доноры, у которых есть особые метки"
-        HopeMode.ApplyTarget -> "Шаг 2 из 2: обычное фото, которое станет двойным особым"
     }
 
     Dialog(
@@ -122,13 +116,8 @@ fun HopeDialog(
                                 .clip(CircleShape)
                                 .background(palette.surfaceHigh)
                                 .clickable {
-                                    if (mode == HopeMode.ApplyTarget) {
-                                        mode = HopeMode.ApplyDonors
-                                        selected = emptyList()
-                                    } else {
-                                        mode = HopeMode.Menu
-                                        selected = emptyList()
-                                    }
+                                    mode = HopeMode.Menu
+                                    selected = emptyList()
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -169,43 +158,27 @@ fun HopeDialog(
                             message = null
                             mode = HopeMode.Exchange
                         },
-                        onApply = {
-                            selected = emptyList()
-                            donors = emptyList()
-                            message = null
-                            mode = HopeMode.ApplyDonors
-                        },
                     )
                 } else {
                     val selectable: (MemoryEntity) -> Boolean = when (mode) {
                         HopeMode.Assign -> { memory -> memory.specialMarks < 2 }
                         HopeMode.Exchange -> { memory -> memory.specialMarks >= 1 }
-                        HopeMode.ApplyDonors -> { memory -> memory.specialMarks >= 1 }
-                        HopeMode.ApplyTarget -> { memory ->
-                            memory.specialMarks == 0 && memory.id !in donors
-                        }
                         HopeMode.Menu -> { _ -> false }
                     }
                     val limit = when (mode) {
                         HopeMode.Assign -> 1
                         HopeMode.Exchange -> 2
-                        HopeMode.ApplyDonors -> 2
-                        HopeMode.ApplyTarget -> 1
                         HopeMode.Menu -> 0
                     }
                     val confirmText = when (mode) {
                         HopeMode.Assign -> "Назначить Надежду"
                         HopeMode.Exchange -> "Обменять на 1 Надежду"
-                        HopeMode.ApplyDonors -> "Далее"
-                        HopeMode.ApplyTarget -> "Вложить 2 метки"
                         HopeMode.Menu -> ""
                     }
                     Text(
                         when (mode) {
-                            HopeMode.Assign -> "Фото с двумя метками уже нельзя усилить."
-                            HopeMode.Exchange -> "Метки снимаются с доноров навсегда. Надежда появится сразу."
-                            HopeMode.ApplyDonors -> "Подойдут фото с одной или двумя метками."
-                            else -> "Фото получит две метки. Доноры потеряют по одной."
+                            HopeMode.Assign -> "Любое обычное фото станет особым."
+                            else -> "Метки снимаются с доноров навсегда. Надежда появится сразу."
                         },
                         color = palette.muted,
                         style = MaterialTheme.typography.bodyMedium,
@@ -268,8 +241,7 @@ fun HopeDialog(
                         Spacer(Modifier.weight(1f))
                         AccentButton(
                             text = confirmText,
-                            enabled = !busy && selected.size == limit &&
-                                (mode != HopeMode.ApplyTarget || donors.size == 2),
+                            enabled = !busy && selected.size == limit,
                             onClick = {
                                 scope.launch {
                                     busy = true
@@ -300,25 +272,6 @@ fun HopeDialog(
                                                 selected = emptyList()
                                             }
                                         }
-                                        HopeMode.ApplyDonors -> {
-                                            donors = selected
-                                            selected = emptyList()
-                                            mode = HopeMode.ApplyTarget
-                                        }
-                                        HopeMode.ApplyTarget -> {
-                                            val result = onApply(donors[0], donors[1], selected[0])
-                                            message = when (result) {
-                                                HopeResult.Ok -> "Две метки собраны на одном фото."
-                                                HopeResult.NotEnough -> "Свободных Надежд нет."
-                                                HopeResult.AlreadyFull -> "Фото уже особое."
-                                                HopeResult.InvalidSelection -> "Не получилось. Проверьте выбор."
-                                            }
-                                            if (result == HopeResult.Ok) {
-                                                mode = HopeMode.Menu
-                                                selected = emptyList()
-                                                donors = emptyList()
-                                            }
-                                        }
                                         HopeMode.Menu -> Unit
                                     }
                                     busy = false
@@ -340,7 +293,6 @@ private fun MenuContent(
     modifier: Modifier = Modifier,
     onAssign: () -> Unit,
     onExchange: () -> Unit,
-    onApply: () -> Unit,
 ) {
     val palette = LocalSwemory.current
     val specialCount = memories.count { it.isSpecial }
@@ -379,14 +331,6 @@ private fun MenuContent(
             subtitle = "Возьмите по метке с двух особых фото и получите свободную Надежду.",
             enabled = specialCount >= 2,
             onClick = onExchange,
-        )
-        Spacer(Modifier.height(10.dp))
-        HopeActionCard(
-            icon = { Icon(SwemoryIcons.Merge, contentDescription = null, tint = palette.accent) },
-            title = "Собрать две метки на одном фото",
-            subtitle = "Два особых фото станут обычными, а выбранное получит две метки.",
-            enabled = specialCount >= 2,
-            onClick = onApply,
         )
         Spacer(Modifier.height(12.dp))
         Row(

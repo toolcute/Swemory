@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.toolcute.swemory.R
 import com.toolcute.swemory.data.HopeMilestones
+import com.toolcute.swemory.data.SpecialChance
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.UserProfile
 import com.toolcute.swemory.data.Vibes
@@ -59,6 +60,7 @@ import com.toolcute.swemory.image.CardPalette
 import com.toolcute.swemory.image.ProfileCardRenderer
 import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.MemoryStats
+import com.toolcute.swemory.ui.TopStat
 import com.toolcute.swemory.ui.components.AccentButton
 import com.toolcute.swemory.ui.components.AvatarImage
 import com.toolcute.swemory.ui.components.GlassPill
@@ -68,8 +70,9 @@ import com.toolcute.swemory.ui.components.PhotoChooserDialog
 import com.toolcute.swemory.ui.components.PixelEditorDialog
 import com.toolcute.swemory.ui.components.SectionTitle
 import com.toolcute.swemory.ui.components.SwemoryCard
+import com.toolcute.swemory.ui.components.SwemoryCenterCard
 import com.toolcute.swemory.ui.components.SwemoryDialog
-import com.toolcute.swemory.ui.components.SwemorySheet
+import com.toolcute.swemory.ui.components.SwemoryCenterCard
 import com.toolcute.swemory.ui.components.VibeDot
 import com.toolcute.swemory.ui.formatShortDay
 import com.toolcute.swemory.ui.formatSize
@@ -103,6 +106,8 @@ fun ProfileScreen(
     var showPixelEditor by remember { mutableStateOf(false) }
     var showHeaderMenu by remember { mutableStateOf(false) }
     var showHeaderPicker by remember { mutableStateOf(false) }
+    var showChance by remember { mutableStateOf(false) }
+    var statDetail by remember { mutableStateOf<StatDetail?>(null) }
     var sharing by remember { mutableStateOf(false) }
     var nameDraft by remember(profile.name) { mutableStateOf(profile.name) }
 
@@ -221,6 +226,7 @@ fun ProfileScreen(
                 value = stats.topWeekday?.label ?: "пока нет",
                 detail = stats.topWeekday?.let { "${it.percent}% · ${it.count} фото" } ?: "снимите кадр",
                 icon = SwemoryIcons.Calendar,
+                onClick = { statDetail = StatDetail("Любимый день", stats.weekdayBreakdown) },
                 modifier = Modifier.weight(1f),
             )
             StatCard(
@@ -228,6 +234,7 @@ fun ProfileScreen(
                 value = stats.topHour?.label ?: "пока нет",
                 detail = stats.topHour?.let { "${it.percent}% · ${it.count} фото" } ?: "время подскажет",
                 icon = SwemoryIcons.Clock,
+                onClick = { statDetail = StatDetail("Любимый час", stats.hourBreakdown) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -239,6 +246,7 @@ fun ProfileScreen(
                 detail = stats.topCity?.let { "${it.percent}% · ${it.count} фото" }
                     ?: if (stats.located > 0) "город не определён" else "нужна геометка",
                 icon = SwemoryIcons.Globe,
+                onClick = { statDetail = StatDetail("Любимый город", stats.cityBreakdown) },
                 modifier = Modifier.weight(1f),
             )
             StatCard(
@@ -247,6 +255,7 @@ fun ProfileScreen(
                 detail = stats.topCountry?.let { "${it.percent}% · ${it.count} фото" }
                     ?: if (stats.located > 0) "страна не определена" else "нужна геометка",
                 icon = SwemoryIcons.Globe,
+                onClick = { statDetail = StatDetail("Любимая страна", stats.countryBreakdown) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -285,6 +294,33 @@ fun ProfileScreen(
                         )
                     }
                 }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard(
+            modifier = Modifier.clickable { showChance = true },
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier.size(36.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(SwemoryIcons.Sparkle, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Шанс особого", color = palette.text, style = MaterialTheme.typography.titleMedium)
+                    Text("На следующий кадр", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(
+                    SpecialChance.formatPercent(stats.total),
+                    color = palette.accent,
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
 
@@ -521,7 +557,7 @@ fun ProfileScreen(
     }
 
     if (showAvatarMenu) {
-        SwemorySheet(
+        SwemoryCenterCard(
             onDismiss = { showAvatarMenu = false },
             title = "Аватар",
             subtitle = "Фото из пантри или рисунок 16 × 16",
@@ -573,7 +609,7 @@ fun ProfileScreen(
     }
 
     if (showHeaderMenu) {
-        SwemorySheet(
+        SwemoryCenterCard(
             onDismiss = { showHeaderMenu = false },
             title = "Шапка профиля",
             subtitle = "Кадр, который встречает вас в профиле",
@@ -636,6 +672,56 @@ fun ProfileScreen(
                 showPixelEditor = false
             },
         )
+    }
+
+    if (showChance) {
+        SwemoryCenterCard(
+            onDismiss = { showChance = false },
+            title = "Шанс особого",
+            subtitle = "Как выпадает редкое воспоминание",
+        ) {
+            KeyValueRow("Сейчас", SpecialChance.formatPercent(stats.total))
+            KeyValueRow("База", "0,1%")
+            KeyValueRow("После 100 фото", "+0,025% за каждый кадр")
+            KeyValueRow("Всего фото", stats.total.toString())
+            KeyValueRow("Потолок", "10%")
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Шанс считается для следующего кадра. После 100 фото он растёт линейно и останавливается на 10%. Индикатор в камере честно показывает вайб будущего снимка.",
+                color = palette.muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+
+    if (statDetail != null) {
+        SwemoryCenterCard(
+            onDismiss = { statDetail = null },
+            title = statDetail!!.title,
+            subtitle = "${statDetail!!.items.sumOf { it.count }} фото",
+        ) {
+            if (statDetail!!.items.isEmpty()) {
+                Text("Пока нет данных", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+            } else {
+                statDetail!!.items.forEach { item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(item.label, color = palette.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Box(
+                            Modifier.weight(1.1f).height(5.dp).clip(CircleShape).background(palette.surfaceHigh),
+                        ) {
+                            Box(Modifier.fillMaxWidth(item.percent / 100f).height(5.dp).clip(CircleShape).background(palette.accent))
+                        }
+                        Spacer(Modifier.size(8.dp))
+                        Text("${item.percent}%", color = palette.accent, fontSize = 11.sp)
+                        Spacer(Modifier.size(6.dp))
+                        Text("${item.count}", color = palette.muted, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -735,10 +821,15 @@ private fun StatCard(
     value: String,
     detail: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalSwemory.current
-    SwemoryCard(modifier = modifier) {
+    SwemoryCard(
+        modifier = modifier.then(
+            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        ),
+    ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp))
@@ -919,3 +1010,5 @@ private fun renderProfileCard(
     avatar?.recycle()
     return result
 }
+
+private data class StatDetail(val title: String, val items: List<TopStat>)
