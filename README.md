@@ -45,10 +45,12 @@ Requires Android 8.0 or newer.
 - No ads and no endless algorithmic feed - just memories from people.
 - The app is open source and made with care for small frames.
 
+
 <p align="center">by <a href="https://github.com/toolcute">CuteTool</a></p>
 
+##
+
 <p align="center">
-  <a href="https://github.com/toolcute/Swemory"><img src="docs/btn-github.png" width="210" alt="GitHub"></a>
-  <a href="https://github.com/toolcute/Swemory/releases/latest"><img src="docs/btn-latest.png" width="210" alt="Latest version"></a>
+  <a href="https://github.com/toolcute/Swemory/releases/latest"><img src="docs/btn-github.png" width="210" alt="GitHub"></a>
   <a href="https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link"><img src="docs/btn-drive.png" width="210" alt="Google Drive"></a>
 </p>
