@@ -21,6 +21,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.toArgb
 import com.toolcute.swemory.R
 import com.toolcute.swemory.data.AppDatabase
+import com.toolcute.swemory.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -84,7 +85,8 @@ class SwemoryWidgetProvider : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(context, SwemoryWidgetProvider::class.java))
             if (ids.isEmpty()) return
-            val memory = AppDatabase.get(context).memoryDao().getAll().randomOrNull()
+            val prefs = Prefs(context)
+            val memory = AppDatabase.get(context).memoryDao().getAll(prefs.activeSpaceKey).randomOrNull()
             val bitmap = render(context, memory?.filePath)
             val views = RemoteViews(context.packageName, R.layout.widget_swemory).apply {
                 setImageViewBitmap(R.id.swemory_widget_image, bitmap)
@@ -120,7 +122,7 @@ class SwemoryWidgetProvider : AppWidgetProvider() {
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent },
             )
 
-            val inset = size * 0.06f
+            val inset = size * 0.045f
             val inner = RectF(inset, inset, size - inset, size - inset)
             val innerRadius = size * 0.13f
             val clip = Path().apply {
@@ -145,6 +147,26 @@ class SwemoryWidgetProvider : AppWidgetProvider() {
                 canvas.drawColor(0xFF1B120E.toInt())
                 drawStar(canvas, size / 2f, size / 2f, size * 0.14f, 0xFFF2B392.toInt())
             }
+
+            // The same gentle film layer as inside Swemory: fine scanlines
+            // and a soft vignette so the widget is not cleaner than the app.
+            val line = Paint().apply { color = 0x12000000 }
+            var y = inner.top
+            while (y < inner.bottom) {
+                canvas.drawRect(inner.left, y, inner.right, y + 1.2f, line)
+                y += 4.4f
+            }
+            val vignette = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = android.graphics.RadialGradient(
+                    inner.centerX(),
+                    inner.centerY(),
+                    inner.width() * 0.74f,
+                    intArrayOf(0x00000000, 0x00000000, 0x52000000),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    android.graphics.Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(inner, vignette)
             canvas.restore()
             return bitmap
         }

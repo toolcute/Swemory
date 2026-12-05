@@ -1,5 +1,6 @@
 package com.toolcute.swemory.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -19,6 +20,7 @@ data class MemoryEntity(
     val sizeBytes: Long,
     val width: Int = 320,
     val height: Int = 320,
+    @ColumnInfo(defaultValue = "cute") val ownerKey: String = "cute",
 ) {
     val isSpecial: Boolean get() = specialMarks > 0
 }

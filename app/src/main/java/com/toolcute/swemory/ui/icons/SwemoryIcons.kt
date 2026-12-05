@@ -338,12 +338,8 @@ object SwemoryIcons {
     }
 
     val Leaf: ImageVector = icon("Leaf") {
-        fill(
-            "M5,19 C5.2,10.2 11,4.2 20,4 C20,13.2 14.2,19 5,19 Z " +
-                "M6.2,18.2 C10.2,14.2 14.2,10.2 18.6,5.4 C14.8,10.8 10.8,14.8 6.6,18.8 Z",
-            evenOdd = true,
-        )
-        stroke("M4.3,20.3 L6,18.4", 2f)
+        fill("M3.8,20.2 C3.9,10.4 10.6,3.8 20.2,3.8 C20.2,13.5 13.5,20.2 3.8,20.2 Z")
+        stroke("M3.8,20.2 L7.2,16.8", 2.8f)
     }
 
     val Sun: ImageVector = icon("Sun") {
@@ -429,8 +425,33 @@ object SwemoryIcons {
         else -> Sunrise
     }
 
+    val Star: ImageVector = icon("Star") {
+        fill("M12,2.6 L14.9,8.7 L21.5,9.5 L16.6,14.2 L18,20.8 L12,17.5 L6,20.8 L7.4,14.2 L2.5,9.5 L9.1,8.7 Z")
+    }
+
+    val Report: ImageVector = icon("Report") {
+        stroke(circle(12f, 12f, 9.2f), 1.8f)
+        stroke("M12,6.4 V13.2", 2.4f)
+        fill(circle(12f, 17f, 1.25f))
+    }
+
+    val Feed: ImageVector = icon("Feed") {
+        stroke(roundRect(3f, 3.4f, 21f, 20.6f, 5.2f), 1.7f)
+        stroke("M7.2,8.4 H16.8", 1.7f)
+        stroke("M7.2,12 H16.8", 1.7f)
+        stroke("M7.2,15.6 H13.4", 1.7f)
+        fill(circle(7.2f, 8.4f, 0.9f))
+        fill(circle(7.2f, 12f, 0.9f))
+        fill(circle(7.2f, 15.6f, 0.9f))
+    }
+
+    val Shield: ImageVector = icon("Shield") {
+        fill("M12,2.2 L20,5.4 V11.2 C20,16.2 16.7,20.3 12,21.9 C7.3,20.3 4,16.2 4,11.2 V5.4 Z")
+        stroke("M8.6,12.1 L11.1,14.6 L15.7,9.8", 1.8f)
+    }
+
     val all: List<ImageVector> = listOf(
-        Pantry, Camera, Map, Person, Hope, Sparkle, Share, Download, Info, Settings, Edit,
+        Pantry, Camera, Map, Person, Feed, Shield, Report, Star, Hope, Sparkle, Share, Download, Info, Settings, Edit,
         Lock, ArrowBack, Close, Check, Delete, Refresh, External, LocationPin, LocationOff,
         Flip, Calendar, Clock, Globe, Brush, Watermark, Swap, Merge, RandomPhoto, Mug, Leaf, Sun, Moon,
         Flower, Cloud, Drop, Flame, Feather, Sunrise,

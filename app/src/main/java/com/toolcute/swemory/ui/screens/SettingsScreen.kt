@@ -53,19 +53,28 @@ import com.toolcute.swemory.ui.components.SwemoryCard
 import com.toolcute.swemory.ui.components.SwemoryLogo
 import com.toolcute.swemory.ui.components.SwemorySwitch
 import com.toolcute.swemory.ui.components.VibeDot
+import com.toolcute.swemory.ui.i18n.vibeName
+import com.toolcute.swemory.ui.i18n.tr
+import com.toolcute.swemory.ui.i18n.trFor
+import com.toolcute.swemory.ui.i18n.LocalLang
 import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import com.toolcute.swemory.ui.theme.SwemoryFont
 import com.toolcute.swemory.ui.theme.SwemoryThemes
+import com.toolcute.swemory.ui.theme.normalizeThemeId
 import com.toolcute.swemory.util.ShareHelper
 import com.toolcute.swemory.util.UpdateChecker
 import com.toolcute.swemory.util.UpdateInfo
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
+fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit, onRegister: () -> Unit) {
     val palette = LocalSwemory.current
+    val lang = LocalLang.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    val feedNode by viewModel.feedNode.collectAsStateWithLifecycle()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
@@ -90,8 +99,8 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
             )
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Настройки", color = palette.text, style = MaterialTheme.typography.displayMedium)
-                Text("Сделайте Swemory своим", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Настройки", "Settings", "設定"), color = palette.text, style = MaterialTheme.typography.displayMedium)
+                Text(tr("Сделайте Swemory своим", "Make Swemory yours", "Swemoryを自分好みに"), color = palette.muted, style = MaterialTheme.typography.bodyMedium)
             }
             GlassPill {
                 Text("v${BuildConfig.VERSION_NAME}", color = palette.muted, style = MaterialTheme.typography.labelSmall)
@@ -99,10 +108,10 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Тема")
+        SectionTitle(tr("Тема", "Theme", "テーマ"))
         Spacer(Modifier.height(4.dp))
         Text(
-            "Пять настроений интерфейса. Тема даёт +2 % к своему вайбу.",
+            tr("Три настроения интерфейса. Тема даёт +2 % к своему вайбу.", "Three interface moods. A theme gives +2% to its vibe.", "3つのテーマ。テーマは雰囲気に+2%。"),
             color = palette.muted,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -110,8 +119,8 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         SwemoryCard {
             Column {
                 SwemoryThemes.forEachIndexed { index, theme ->
-                    val selected = settings.themeId == theme.id
-                    val swatch = if (theme.id == 1 && settings.themeId == 1) palette else theme
+                    val selected = normalizeThemeId(settings.themeId) == theme.id
+                    val swatch = if (theme.id == 1 && normalizeThemeId(settings.themeId) == 1) palette else theme
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -129,10 +138,10 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(theme.title, color = palette.text, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                when {
-                                    theme.id == 1 -> "системные цвета и тема"
-                                    theme.dark -> "тёплая тёмная палитра"
-                                    else -> "светлая палитра"
+                                when (theme.id) {
+                                    1 -> "системные цвета и тема"
+                                    2 -> "зелёная тёмная палитра"
+                                    else -> "тёплая тёмная палитра"
                                 },
                                 color = palette.muted,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -155,10 +164,10 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Шрифт")
+        SectionTitle(tr("Шрифт", "Font", "フォント"))
         Spacer(Modifier.height(4.dp))
         Text(
-            "Плотность букв. Новый шрифт включён по умолчанию и меняется сразу.",
+            tr("Плотность букв. Новый шрифт включён по умолчанию и меняется сразу.", "Letter density. The new font is on by default and applies instantly.", "文字の密度。新しいフォントは既定で有効です。"),
             color = palette.muted,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -196,41 +205,10 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Иконка")
+        SectionTitle(tr("Любимый цвет", "Favourite colour", "好きな色"))
         Spacer(Modifier.height(4.dp))
         Text(
-            "Как Swemory выглядит на домашнем экране.",
-            color = palette.muted,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Spacer(Modifier.height(10.dp))
-        SwemoryCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconStyleCard(
-                    label = "Тёмная",
-                    white = false,
-                    selected = settings.iconStyle == 0,
-                    onClick = { viewModel.setIconStyle(0) },
-                    modifier = Modifier.weight(1f),
-                )
-                IconStyleCard(
-                    label = "Белая",
-                    white = true,
-                    selected = settings.iconStyle == 1,
-                    onClick = { viewModel.setIconStyle(1) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        Spacer(Modifier.height(22.dp))
-        SectionTitle("Любимый цвет")
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Даёт +5 % к шансу вайба этого цвета. Вместе с темой бонусы складываются.",
+            tr("Даёт +5 % к шансу вайба этого цвета. Вместе с темой бонусы складываются.", "Gives +5% to this colour vibe. Bonuses stack with the theme.", "この色の雰囲気に+5%。テーマと重複します。"),
             color = palette.muted,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -261,7 +239,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                                 VibeDot(vibe.id, 26)
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    vibe.title,
+                                    vibeName(vibe.id),
                                     color = if (selected) palette.text else palette.muted,
                                     fontSize = 9.sp,
                                     textAlign = TextAlign.Center,
@@ -275,43 +253,130 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("Эксперименты")
+        SectionTitle(tr("Язык", "Language", "言語"))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            tr("Интерфейс и переводы постов.", "Interface language and post translation.", "表示言語と投稿の翻訳。"),
+            color = palette.muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Spacer(Modifier.height(10.dp))
         SwemoryCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(38.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(SwemoryIcons.Watermark, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.size(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Плёнка поверх приложения",
-                        color = palette.text,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "Зерно, тонировка и виньетка как у ваших фото. Чуть живые и только на экране. Отключите, если нужен чистый интерфейс.",
-                        color = palette.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Spacer(Modifier.size(10.dp))
-                SwemorySwitch(
-                    checked = settings.betaOverlay,
-                    onCheckedChange = { viewModel.setBetaOverlay(it) },
-                )
+            Row(Modifier.fillMaxWidth().padding(9.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                LanguageChip("ru", tr("Русский", "Russian", "ロシア語"), settings.language, Modifier.weight(1f)) { viewModel.setLanguage("ru") }
+                LanguageChip("en", "English", settings.language, Modifier.weight(1f)) { viewModel.setLanguage("en") }
+                LanguageChip("ja", "日本語", settings.language, Modifier.weight(1f)) { viewModel.setLanguage("ja") }
             }
         }
 
         Spacer(Modifier.height(22.dp))
-        SectionTitle("О приложении")
+        SectionTitle(tr("Аккаунты", "Accounts", "アカウント"))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            tr(
+                "До ${account.maxAccounts} аккаунтов на этом устройстве. Переключение не удаляет локальные фото.",
+                "Up to ${account.maxAccounts} accounts on this device. Switching keeps local photos.",
+                "この端末では最大${account.maxAccounts}アカウント。切り替えてもローカル写真は残ります。",
+            ),
+            color = palette.muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard {
+            Column {
+                if (account.accounts.isEmpty()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(tr("Гостевой режим", "Guest mode", "ゲストモード"), color = palette.text, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            tr("Публикации и комментарии станут доступны после регистрации.", "Publishing and comments need an account.", "投稿とコメントには登録が必要です。"),
+                            color = palette.muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        AccentButton(tr("Зарегистрироваться", "Sign up", "登録する"), modifier = Modifier.fillMaxWidth(), onClick = onRegister)
+                    }
+                } else {
+                    account.accounts.forEachIndexed { index, record ->
+                        val active = index == account.activeIndex
+                        val socialUser = com.toolcute.swemory.data.social.SocialUser(
+                            id = record.userId,
+                            name = record.name,
+                            role = record.role,
+                            verified = record.verified,
+                            frozen = record.frozen,
+                            avatarUrl = record.avatarUrl,
+                            headerUrl = record.headerUrl,
+                            createdAt = 0L,
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(if (active) palette.accent.copy(alpha = 0.1f) else Color.Transparent)
+                                .clickable { if (!active) viewModel.switchAccount(index) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            com.toolcute.swemory.ui.components.SocialAvatar(socialUser, 36.dp)
+                            Spacer(Modifier.size(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(record.name.ifBlank { "@${record.userId}" }, color = palette.text, style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.size(4.dp))
+                                    com.toolcute.swemory.ui.components.RoleBadge(socialUser, 13.dp)
+                                }
+                                Text("@${record.userId}", color = palette.accent, fontSize = 10.sp)
+                            }
+                            if (active) {
+                                Box(
+                                    Modifier.size(24.dp).clip(CircleShape).background(palette.accent),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(14.dp))
+                                }
+                            } else {
+                                Text(
+                                    tr("Войти", "Switch", "切替"),
+                                    color = palette.muted,
+                                    fontSize = 9.sp,
+                                )
+                            }
+                            Spacer(Modifier.size(8.dp))
+                            Icon(
+                                SwemoryIcons.Close,
+                                contentDescription = tr("Убрать", "Remove", "削除"),
+                                tint = palette.muted,
+                                modifier = Modifier.size(15.dp).clickable { viewModel.removeAccount(index) },
+                            )
+                        }
+                        if (index != account.accounts.lastIndex) {
+                            HorizontalDivider(color = palette.border.copy(alpha = 0.4f))
+                        }
+                    }
+                    if (account.canAddAccount) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable(onClick = onRegister).padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier.size(32.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(SwemoryIcons.Person, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
+                            }
+                            Spacer(Modifier.size(9.dp))
+                            Text(
+                                tr("Добавить аккаунт", "Add account", "アカウントを追加"),
+                                color = palette.accent,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle(tr("О приложении", "About", "アプリについて"))
         Spacer(Modifier.height(10.dp))
         SwemoryCard {
             Column(Modifier.padding(16.dp)) {
@@ -325,19 +390,19 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Квадратные воспоминания в сверхнизком разрешении. Меньше места, больше чувств. Всё хранится только на этом устройстве.",
+                    tr("Квадратные воспоминания в сверхнизком разрешении. Меньше места, больше чувств. Всё хранится только на этом устройстве.", "Square memories in ultra-low resolution. Less space, more feeling. Everything is stored on this device.", "超低解像度の正方形の思い出。容量より気持ち。すべてこの端末に保存されます。"),
                     color = palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Удалить можно 5 воспоминаний в неделю. Особые воспоминания не удаляются.",
+                    tr("Удалить можно 5 воспоминаний в неделю. Особые воспоминания не удаляются.", "You can delete 5 memories per week. Special memories cannot be deleted.", "週に5つの思い出を削除できます。特別な思い出は削除できません。"),
                     color = palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(14.dp))
                 AccentButton(
-                    text = if (checking) "Проверяем GitHub..." else "Проверить обновления",
+                    text = if (checking) tr("Проверяем обновления...", "Checking for updates...", "アップデートを確認中...") else tr("Проверить обновления", "Check for updates", "アップデートを確認"),
                     modifier = Modifier.fillMaxWidth(),
                     icon = SwemoryIcons.Refresh,
                     enabled = !checking,
@@ -352,11 +417,12 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                             result.onSuccess { info ->
                                 if (UpdateChecker.isNewer(info.version)) {
                                     update = info
+                                    viewModel.clearUpdateSnooze()
                                 } else {
                                     update = info.copy(version = "")
                                 }
                             }.onFailure {
-                                checkError = it.message ?: "Не удалось связаться с GitHub"
+                                checkError = it.message ?: trFor(lang, "Не удалось проверить обновления", "Could not check for updates", "アップデートを確認できませんでした")
                             }
                         }
                     },
@@ -393,13 +459,14 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                             }
                             Spacer(Modifier.height(10.dp))
                             AccentButton(
-                                text = "Открыть релиз",
-                                icon = SwemoryIcons.External,
+                                text = trFor(lang, "Скачать обновление", "Download update", "アップデートをダウンロード"),
+                                icon = SwemoryIcons.Refresh,
+                                modifier = Modifier.fillMaxWidth(),
                                 onClick = {
-                                    val target = update!!.downloadUrl ?: update!!.releaseUrl
-                                    ShareHelper.openUrl(context, target)
+                                    ShareHelper.openUrl(context, update!!.releaseUrl)
                                 },
                             )
+
                         }
                     }
                 }
@@ -434,48 +501,26 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun IconStyleCard(
+private fun LanguageChip(
+    code: String,
     label: String,
-    white: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
+    selected: String,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     val palette = LocalSwemory.current
-    Column(
+    val active = selected == code
+    Text(
+        label,
+        color = if (active) palette.onAccent else palette.text,
+        style = MaterialTheme.typography.labelLarge,
+        textAlign = TextAlign.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) palette.accent.copy(alpha = 0.13f) else palette.surfaceHigh.copy(alpha = 0.45f))
-            .border(
-                if (selected) 1.5.dp else 1.dp,
-                if (selected) palette.accent.copy(alpha = 0.7f) else palette.border.copy(alpha = 0.5f),
-                RoundedCornerShape(18.dp),
-            )
+            .clip(CircleShape)
+            .background(if (active) palette.accent else palette.surfaceHigh.copy(alpha = 0.45f))
             .clickable(onClick = onClick)
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (white) Color.White else Color(0xFF1B120E))
-                .border(1.dp, palette.border.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_foreground),
-                contentDescription = label,
-                modifier = Modifier.fillMaxSize().padding(2.dp),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            label,
-            color = if (selected) palette.text else palette.muted,
-            style = MaterialTheme.typography.labelSmall,
-        )
-    }
+            .padding(vertical = 10.dp),
+    )
 }
 
 @Composable

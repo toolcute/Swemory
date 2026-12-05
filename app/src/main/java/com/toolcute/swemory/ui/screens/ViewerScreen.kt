@@ -67,6 +67,8 @@ import com.toolcute.swemory.ui.components.WatermarkBadge
 import com.toolcute.swemory.ui.formatCoordinates
 import com.toolcute.swemory.ui.formatDateTime
 import com.toolcute.swemory.ui.formatSize
+import com.toolcute.swemory.ui.i18n.vibeName
+import com.toolcute.swemory.ui.i18n.tr
 import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.memoryPlace
 import com.toolcute.swemory.ui.theme.LocalSwemory
@@ -94,6 +96,7 @@ fun ViewerScreen(
     }
     val pagerState = rememberPagerState(initialPage = startIndex) { memories.size }
     val memory = memories.getOrNull(pagerState.currentPage)
+    val shareVibe = memory?.let { vibeName(it.vibeId) } ?: ""
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var showInfo by remember { mutableStateOf(false) }
@@ -179,7 +182,7 @@ fun ViewerScreen(
                     ) {
                         AsyncImage(
                             model = file,
-                            contentDescription = "Воспоминание",
+                            contentDescription = tr("Воспоминание", "Memory", "思い出"),
                             contentScale = ContentScale.FillWidth,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -208,34 +211,40 @@ fun ViewerScreen(
         ) {
             IconCircleButton(
                 icon = SwemoryIcons.ArrowBack,
-                contentDescription = "Назад",
+                contentDescription = tr("Назад", "Back", "戻る"),
                 onClick = onBack,
             )
             Spacer(Modifier.weight(1f))
             if (memory != null) {
                 IconCircleButton(
                     icon = SwemoryIcons.Download,
-                    contentDescription = "Скачать",
+                    contentDescription = tr("Скачать", "Download", "保存"),
                     onClick = { requestExport() },
                 )
                 Spacer(Modifier.size(8.dp))
                 IconCircleButton(
+                    icon = SwemoryIcons.Feed,
+                    contentDescription = tr("В Memory List", "To Memory List", "メモリーリストへ"),
+                    onClick = { viewModel.requestPublish(memory.id) },
+                )
+                Spacer(Modifier.size(8.dp))
+                IconCircleButton(
                     icon = SwemoryIcons.Share,
-                    contentDescription = "Поделиться",
+                    contentDescription = tr("Поделиться", "Share", "共有"),
                     onClick = {
                         ShareHelper.shareMemory(
                             context = context,
                             original = File(memory.filePath),
                             watermarked = memory.watermarkedPath?.let { File(it) },
                             watermark = settings.watermark,
-                            vibeTitle = Vibes.byId(memory.vibeId).title,
+                            vibeTitle = shareVibe,
                         )
                     },
                 )
                 Spacer(Modifier.size(8.dp))
                 IconCircleButton(
                     icon = SwemoryIcons.Info,
-                    contentDescription = "Информация",
+                    contentDescription = tr("Информация", "Info", "情報"),
                     onClick = { showInfo = true },
                 )
             }
@@ -275,7 +284,7 @@ fun ViewerScreen(
                     )
                     Spacer(Modifier.size(7.dp))
                     Text(
-                        "Водяной знак",
+                        tr("Водяной знак", "Watermark", "ウォーターマーク"),
                         color = palette.text,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -293,7 +302,7 @@ fun ViewerScreen(
         val vibe = Vibes.byId(memory.vibeId)
         SwemoryCenterCard(
             onDismiss = { showInfo = false },
-            title = "О воспоминании",
+            title = tr("О воспоминании", "About this memory", "この思い出について"),
             subtitle = formatDateTime(memory.createdAt),
         ) {
             if (infoMessage != null) {
@@ -313,7 +322,7 @@ fun ViewerScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Вайб",
+                    tr("Вайб", "Vibe", "雰囲気"),
                     color = palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
@@ -326,27 +335,27 @@ fun ViewerScreen(
                     com.toolcute.swemory.ui.components.VibeDot(memory.vibeId, 16)
                     Spacer(Modifier.size(6.dp))
                     Text(
-                        vibe.title,
+                        vibeName(vibe.id),
                         color = palette.text,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
             }
             KeyValueRow(
-                "Статус",
-                if (memory.specialMarks > 0) "Особое воспоминание" else "Обычное воспоминание",
+                tr("Статус", "Status", "状態"),
+                if (memory.specialMarks > 0) tr("Особое воспоминание", "Special memory", "特別な思い出") else tr("Обычное воспоминание", "Ordinary memory", "普通の思い出"),
             )
-            KeyValueRow("Место", memoryPlace(memory.city, memory.country) ?: if (memory.lat != null) "координаты сохранены" else "нет геометки")
+            KeyValueRow(tr("Место", "Place", "場所"), memoryPlace(memory.city, memory.country) ?: if (memory.lat != null) "координаты сохранены" else "нет геометки")
             if (memory.lat != null && memory.lon != null) {
-                KeyValueRow("Координаты", formatCoordinates(memory.lat, memory.lon))
+                KeyValueRow(tr("Координаты", "Coordinates", "座標"), formatCoordinates(memory.lat, memory.lon))
             }
-            KeyValueRow("Разрешение", "320 × 320 · 1:1")
-            KeyValueRow("Размер", formatSize(memory.sizeBytes))
-            KeyValueRow("Удаления", "${deletion.remaining} из ${deletion.limit} на этой неделе")
+            KeyValueRow(tr("Разрешение", "Resolution", "解像度"), "320 × 320 · 1:1")
+            KeyValueRow(tr("Размер", "Size", "サイズ"), formatSize(memory.sizeBytes))
+            KeyValueRow(tr("Удаления", "Deletions", "削除"), "${deletion.remaining} из ${deletion.limit} на этой неделе")
             Spacer(Modifier.height(10.dp))
             if (memory.specialMarks < 2 && hope.balance > 0) {
                 AccentButton(
-                    text = "Назначить Надежду",
+                    text = tr("Назначить Надежду", "Assign Hope", "希望を割り当てる"),
                     modifier = Modifier.fillMaxWidth(),
                     icon = SwemoryIcons.Hope,
                     onClick = {
@@ -464,11 +473,11 @@ private fun ViewerVibePill(vibeId: Int) {
             Spacer(Modifier.size(if (expanded) 10.dp else 6.dp))
             if (expanded) {
                 Column {
-                    Text(vibe.title, color = palette.text, style = MaterialTheme.typography.titleMedium)
-                    Text("Вайб этого фото!", color = palette.muted, fontSize = 10.sp)
+                    Text(vibeName(vibe.id), color = palette.text, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Вайб этого фото!", "The vibe of this photo!", "この写真の雰囲気！"), color = palette.muted, fontSize = 10.sp)
                 }
             } else {
-                Text(vibe.title, color = palette.text, style = MaterialTheme.typography.labelLarge)
+                Text(vibeName(vibe.id), color = palette.text, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

@@ -13,6 +13,18 @@ import com.toolcute.swemory.data.HopeState
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.SpecialChance
 import com.toolcute.swemory.data.UserProfile
+import com.toolcute.swemory.data.social.AdminOverview
+import com.toolcute.swemory.data.social.AdminReport
+import com.toolcute.swemory.data.social.AdminUser
+import com.toolcute.swemory.data.social.AuthResult
+import com.toolcute.swemory.data.social.FeedPage
+import com.toolcute.swemory.data.social.PublicProfile
+import com.toolcute.swemory.data.social.ReactionCounts
+import com.toolcute.swemory.data.social.SocialComment
+import com.toolcute.swemory.data.social.SocialException
+import com.toolcute.swemory.data.social.SocialPost
+import com.toolcute.swemory.data.social.SocialRepository
+import com.toolcute.swemory.data.social.SocialUser
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.image.AvatarStore
 import com.toolcute.swemory.image.VibeProcessor
@@ -25,6 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -32,6 +45,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 import java.util.Random
 import kotlin.math.roundToInt
+
+data class PublishRequest(val memoryId: Long? = null)
 
 data class TopStat(val label: String, val percent: Int, val count: Int)
 
@@ -74,9 +89,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val profile: StateFlow<UserProfile> = prefs.profile
     val hope: StateFlow<HopeState> = prefs.hope
     val deletion: StateFlow<com.toolcute.swemory.data.DeletionState> = prefs.deletion
+    val account = prefs.account
+    val social: SocialRepository = container.social
+
+    private val _feed = MutableStateFlow<List<SocialPost>>(emptyList())
+    val feed: StateFlow<List<SocialPost>> = _feed.asStateFlow()
+    private val _feedLoading = MutableStateFlow(false)
+    val feedLoading: StateFlow<Boolean> = _feedLoading.asStateFlow()
+    private val _feedRefreshing = MutableStateFlow(false)
+    val feedRefreshing: StateFlow<Boolean> = _feedRefreshing.asStateFlow()
+    private val _feedError = MutableStateFlow<String?>(null)
+    val feedError: StateFlow<String?> = _feedError.asStateFlow()
+    private val _feedNode = MutableStateFlow<String?>(null)
+    val feedNode: StateFlow<String?> = _feedNode.asStateFlow()
+    private val _remainingToday = MutableStateFlow(0)
+    val remainingToday: StateFlow<Int> = _remainingToday.asStateFlow()
+    private val _myPublicPosts = MutableStateFlow<List<SocialPost>>(emptyList())
+    val myPublicPosts: StateFlow<List<SocialPost>> = _myPublicPosts.asStateFlow()
+    private val _socialBusy = MutableStateFlow(false)
+    val socialBusy: StateFlow<Boolean> = _socialBusy.asStateFlow()
+    private val _publishRequest = MutableStateFlow<PublishRequest?>(null)
+    val publishRequest: StateFlow<PublishRequest?> = _publishRequest.asStateFlow()
 
     private val _headerCapture = MutableStateFlow(false)
     val headerCapture: StateFlow<Boolean> = _headerCapture.asStateFlow()
+
+    val updateSnoozeUntil: Long get() = prefs.updateSnoozeUntil
+
+    fun snoozeUpdate() = prefs.snoozeUpdate()
+
+    fun clearUpdateSnooze() = prefs.clearUpdateSnooze()
 
     fun setTheme(id: Int) = prefs.setTheme(id)
 
@@ -88,18 +130,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setFontChoice(choice: Int) = prefs.setFontChoice(choice)
 
-    fun setIconStyle(style: Int) {
-        prefs.setIconStyle(style)
-        com.toolcute.swemory.util.LauncherIconSwitcher.apply(getApplication(), style == 1)
+    fun setLanguage(code: String) = prefs.setLanguage(code)
+
+    fun canAddAccount(): Boolean = prefs.canAddAccount()
+
+    fun switchAccount(index: Int) {
+        if (prefs.switchAccount(index)) {
+            _feed.value = emptyList()
+            _myPublicPosts.value = emptyList()
+            refreshMe()
+            refreshFeed()
+            refreshMyPublicPosts()
+        }
     }
 
-    fun setName(name: String) = prefs.setName(name)
+    fun removeAccount(index: Int) {
+        prefs.removeAccount(index)
+        _feed.value = emptyList()
+        _myPublicPosts.value = emptyList()
+        refreshFeed()
+        refreshMyPublicPosts()
+    }
 
-    fun usePhotoAsAvatar(id: Long) = prefs.setAvatarPhoto(id)
+    fun setName(name: String) {
+        prefs.setName(name)
+        if (prefs.account.value.isRegistered) {
+            viewModelScope.launch {
+                runCatching { social.updateName(name) }
+                    .onSuccess { prefs.updateServerProfile(name = it.name) }
+            }
+        }
+    }
+
+    fun usePhotoAsAvatar(id: Long) {
+        prefs.setAvatarPhoto(id)
+        syncAvatarToServer()
+    }
 
     fun clearAvatar() = prefs.clearAvatar()
 
-    fun setHeaderPhoto(id: Long?) = prefs.setHeaderPhoto(id)
+    fun setHeaderPhoto(id: Long?) {
+        prefs.setHeaderPhoto(id)
+        syncHeaderToServer()
+    }
 
     fun randomizeDefaultHeader() = prefs.randomizeDefaultHeader()
 
@@ -115,11 +188,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val active = _headerCapture.value
         _headerCapture.value = false
         return active
-    }
-
-    fun savePixelAvatar(pixels: IntArray) {
-        val path = AvatarStore.save(getApplication(), pixels)
-        prefs.setAvatarPath(path)
     }
 
     /**
@@ -179,6 +247,357 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun awardMilestones(count: Int) {
         prefs.claimMilestones(count)
+    }
+
+    // ---------------------------------------------------------------------
+    // Social / Memory List
+    // ---------------------------------------------------------------------
+
+    fun requestPublish(memoryId: Long? = null) {
+        _publishRequest.value = PublishRequest(memoryId)
+    }
+
+    fun clearPublishRequest() {
+        _publishRequest.value = null
+    }
+
+    fun completeGuestOnboarding() {
+        prefs.completeGuestOnboarding()
+        refreshFeed()
+    }
+
+    suspend fun socialRegister(name: String, password: String, requestedId: String?): AuthResult =
+        withContext(Dispatchers.IO) {
+            if (!prefs.canAddAccount()) throw SocialException("account_limit", 409)
+            val result = social.register(name, password, requestedId)
+            val saved = prefs.saveServerAccount(
+                token = result.token,
+                userId = result.user.id,
+                name = result.user.name,
+                role = result.user.role,
+                verified = result.user.verified,
+                frozen = result.user.frozen,
+                avatarUrl = result.user.avatarUrl,
+                headerUrl = result.user.headerUrl,
+                inheritGuestSpace = !prefs.account.value.isRegistered,
+            )
+            if (!saved) throw SocialException("account_limit", 409)
+            result
+        }
+
+    suspend fun socialLogin(id: String, password: String): AuthResult = withContext(Dispatchers.IO) {
+        val result = social.login(id, password)
+        val existing = prefs.account.value.accounts.any { it.userId.equals(result.user.id, true) }
+        if (!existing && !prefs.canAddAccount()) throw SocialException("account_limit", 409)
+        val saved = prefs.saveServerAccount(
+            token = result.token,
+            userId = result.user.id,
+            name = result.user.name,
+            role = result.user.role,
+            verified = result.user.verified,
+            frozen = result.user.frozen,
+            avatarUrl = result.user.avatarUrl,
+            headerUrl = result.user.headerUrl,
+        )
+        if (!saved) throw SocialException("account_limit", 409)
+        result
+    }
+
+    suspend fun socialCandidates(): Pair<List<String>, Boolean> = social.candidates()
+
+    fun refreshFeed(showSpinner: Boolean = true) {
+        val space = prefs.account.value.activeSpaceKey
+        viewModelScope.launch {
+            if (showSpinner && _feed.value.isEmpty()) _feedLoading.value = true else _feedRefreshing.value = true
+            try {
+                val page = social.feed(limit = 30)
+                if (prefs.account.value.activeSpaceKey == space) applyFeedPage(page, append = false)
+                _feedError.value = null
+            } catch (e: SocialException) {
+                _feedError.value = friendlyError(e)
+            } catch (e: Exception) {
+                _feedError.value = "Лента пока не отвечает"
+            } finally {
+                _feedLoading.value = false
+                _feedRefreshing.value = false
+            }
+        }
+    }
+
+    fun loadMoreFeed() {
+        val last = _feed.value.lastOrNull() ?: return
+        if (_feedLoading.value || _feedRefreshing.value) return
+        val space = prefs.account.value.activeSpaceKey
+        viewModelScope.launch {
+            _feedRefreshing.value = true
+            try {
+                val page = social.feed(limit = 30, before = last.createdAt)
+                if (prefs.account.value.activeSpaceKey == space) applyFeedPage(page, append = true)
+            } catch (_: Exception) {
+            } finally {
+                _feedRefreshing.value = false
+            }
+        }
+    }
+
+    private fun applyFeedPage(page: FeedPage, append: Boolean) {
+        _feedNode.value = page.node
+        _remainingToday.value = page.remainingToday
+        _feed.value = if (append) {
+            val known = _feed.value.map { it.id }.toSet()
+            _feed.value + page.posts.filter { it.id !in known }
+        } else {
+            page.posts
+        }
+        page.me?.let { me ->
+            prefs.updateServerProfile(
+                name = me.name,
+                role = me.role,
+                verified = me.verified,
+                frozen = me.frozen,
+                avatarUrl = me.avatarUrl,
+                headerUrl = me.headerUrl,
+            )
+        }
+    }
+
+    fun refreshMe() {
+        if (!prefs.account.value.isRegistered) return
+        val space = prefs.account.value.activeSpaceKey
+        viewModelScope.launch {
+            try {
+                val me = social.me()
+                if (prefs.account.value.activeSpaceKey != space) return@launch
+                _remainingToday.value = me.remainingToday
+                _feedNode.value = me.node
+                prefs.updateServerProfile(
+                    name = me.user.name,
+                    role = me.user.role,
+                    verified = me.user.verified,
+                    frozen = me.user.frozen,
+                    avatarUrl = me.user.avatarUrl,
+                    headerUrl = me.user.headerUrl,
+                )
+            } catch (e: SocialException) {
+                if (e.status == 401) prefs.clearServerSession()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun refreshMyPublicPosts() {
+        val id = prefs.account.value.userId ?: return
+        if (!prefs.account.value.isRegistered) return
+        val space = prefs.account.value.activeSpaceKey
+        viewModelScope.launch {
+            try {
+                val profile = social.publicProfile(id)
+                if (prefs.account.value.activeSpaceKey == space) _myPublicPosts.value = profile.posts
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    suspend fun publishMemory(
+        memory: MemoryEntity,
+        description: String,
+        locationMode: String = "hidden",
+        publicLat: Double? = null,
+        publicLon: Double? = null,
+        place: String? = null,
+    ): SocialPost = withContext(Dispatchers.IO) {
+        val bytes = compressLocalImage(memory.filePath, 900, 82)
+            ?: throw SocialException("invalid_image", 0)
+        val realLat = memory.lat
+        val realLon = memory.lon
+        val mode = if (locationMode == "hidden" || realLat == null || realLon == null) "hidden" else locationMode
+        val (post, remaining) = social.publish(
+            image = bytes,
+            description = description,
+            vibeId = memory.vibeId,
+            locationMode = mode,
+            realLat = realLat,
+            realLon = realLon,
+            lat = if (mode == "approx") publicLat else realLat,
+            lon = if (mode == "approx") publicLon else realLon,
+            place = place ?: listOfNotNull(memory.city, memory.country).joinToString(", ").ifBlank { null },
+        )
+        _remainingToday.value = remaining
+        _feed.value = listOf(post) + _feed.value.filter { it.id != post.id }
+        _myPublicPosts.value = listOf(post) + _myPublicPosts.value.filter { it.id != post.id }
+        post
+    }
+
+    suspend fun updatePostLocation(
+        postId: String,
+        mode: String,
+        lat: Double? = null,
+        lon: Double? = null,
+        place: String? = null,
+    ): SocialPost = withContext(Dispatchers.IO) {
+        val post = social.updateLocation(postId, mode, lat, lon, place)
+        _feed.value = _feed.value.map { if (it.id == postId) post else it }
+        _myPublicPosts.value = _myPublicPosts.value.map { if (it.id == postId) post else it }
+        post
+    }
+
+    suspend fun socialPostDetail(id: String) = withContext(Dispatchers.IO) { social.postDetail(id) }
+
+    suspend fun socialPublicProfile(id: String): PublicProfile =
+        withContext(Dispatchers.IO) { social.publicProfile(id) }
+
+    suspend fun socialComment(postId: String, text: String): SocialComment =
+        withContext(Dispatchers.IO) {
+            val comment = social.comment(postId, text)
+            _feed.value = _feed.value.map {
+                if (it.id == postId) it.copy(comments = it.comments + 1) else it
+            }
+            comment
+        }
+
+    suspend fun socialDeleteComment(commentId: String) = withContext(Dispatchers.IO) {
+        social.deleteComment(commentId)
+    }
+
+    suspend fun socialDeletePost(postId: String) = withContext(Dispatchers.IO) {
+        social.deletePost(postId)
+        _feed.value = _feed.value.filterNot { it.id == postId }
+        _myPublicPosts.value = _myPublicPosts.value.filterNot { it.id == postId }
+    }
+
+    suspend fun socialReact(postId: String, kind: String): Pair<ReactionCounts, String?> =
+        withContext(Dispatchers.IO) {
+            val result = social.react(postId, kind)
+            _feed.value = _feed.value.map {
+                if (it.id == postId) it.copy(reactions = result.first, myReaction = result.second) else it
+            }
+            result
+        }
+
+    suspend fun socialReport(targetType: String, targetId: String, reason: String) =
+        withContext(Dispatchers.IO) { social.report(targetType, targetId, reason) }
+
+    fun probeServer(callback: (Pair<String, String>?) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { social.probe() }
+            if (result != null) _feedNode.value = result.first
+            callback(result)
+        }
+    }
+
+    fun setServerBase(base: String) {
+        prefs.setServerBase(base)
+        _feed.value = emptyList()
+        refreshFeed()
+    }
+
+    suspend fun adminOverview(): AdminOverview = withContext(Dispatchers.IO) { social.adminOverview() }
+
+    suspend fun adminReports(): List<AdminReport> = withContext(Dispatchers.IO) { social.adminReports() }
+
+    suspend fun adminUsers(query: String): List<AdminUser> =
+        withContext(Dispatchers.IO) { social.adminUsers(query) }
+
+    suspend fun adminPosts(): List<SocialPost> = withContext(Dispatchers.IO) { social.adminPosts() }
+
+    suspend fun adminSetRole(id: String, role: String) = withContext(Dispatchers.IO) {
+        social.setRole(id, role)
+    }
+
+    suspend fun adminFreeze(id: String, frozen: Boolean) = withContext(Dispatchers.IO) {
+        social.freeze(id, frozen)
+    }
+
+    suspend fun adminResolveReport(id: String) = withContext(Dispatchers.IO) {
+        social.resolveReport(id)
+    }
+
+    private fun friendlyError(e: SocialException): String = when (e.code) {
+        "network" -> "Нет связи с сервером. Проверь сеть."
+        "daily_limit" -> "На сегодня лимит публикаций исчерпан."
+        "frozen" -> "Аккаунт заморожен. Публикация недоступна."
+        "primary_required" -> "Регистрация сейчас недоступна: основной сервер offline."
+        "description_too_long" -> "Описание длиннее 92 символов."
+        "invalid_comment" -> "Комментарий должен быть от 1 до 42 символов."
+        "id_taken" -> "Этот @ID уже занят."
+        "id_reserved" -> "Этот @ID зарезервирован."
+        "weak_password" -> "Пароль слишком короткий."
+        "account_limit" -> "Достигнут лимит аккаунтов на этом устройстве."
+        "no_location" -> "У этого поста нет сохранённой геолокации."
+        "location_too_far" -> "Точка должна быть в пределах 250 метров."
+        else -> "Не получилось. Код: ${e.code}"
+    }
+
+    private fun compressLocalImage(path: String, maxSide: Int, quality: Int): ByteArray? {
+        val source = android.graphics.BitmapFactory.decodeFile(path) ?: return null
+        return try {
+            val scale = minOf(1f, maxSide.toFloat() / maxOf(source.width, source.height))
+            val target = if (scale < 1f) {
+                android.graphics.Bitmap.createScaledBitmap(
+                    source,
+                    (source.width * scale).toInt().coerceAtLeast(1),
+                    (source.height * scale).toInt().coerceAtLeast(1),
+                    true,
+                )
+            } else {
+                source
+            }
+            val out = ByteArrayOutputStream()
+            target.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+            if (target !== source) target.recycle()
+            out.toByteArray()
+        } finally {
+            source.recycle()
+        }
+    }
+
+    private fun currentAvatarBytes(): ByteArray? {
+        val profile = prefs.profile.value
+        val path = profile.avatarPhotoId?.let { id ->
+            memories.value.firstOrNull { it.id == id }?.filePath
+        } ?: profile.avatarPath
+        return path?.let { compressLocalImage(it, 512, 88) }
+    }
+
+    private fun currentHeaderBytes(): ByteArray? {
+        val profile = prefs.profile.value
+        val path = profile.headerPhotoId?.let { id ->
+            memories.value.firstOrNull { it.id == id }?.filePath
+        }
+        return path?.let { compressLocalImage(it, 1024, 86) }
+    }
+
+    private fun syncAvatarToServer() {
+        if (!prefs.account.value.isRegistered) return
+        val space = prefs.account.value.activeSpaceKey
+        viewModelScope.launch {
+            val bytes = withContext(Dispatchers.Default) { currentAvatarBytes() } ?: return@launch
+            runCatching { social.uploadAvatar(bytes) }
+                .onSuccess {
+                    if (prefs.account.value.activeSpaceKey == space) {
+                        prefs.updateServerProfile(avatarUrl = it.avatarUrl)
+                    }
+                }
+        }
+    }
+
+    private fun syncHeaderToServer() {
+        if (!prefs.account.value.isRegistered) return
+        val space = prefs.account.value.activeSpaceKey
+        viewModelScope.launch {
+            val bytes = withContext(Dispatchers.Default) { currentHeaderBytes() } ?: return@launch
+            runCatching { social.uploadHeader(bytes) }
+                .onSuccess {
+                    if (prefs.account.value.activeSpaceKey == space) {
+                        prefs.updateServerProfile(headerUrl = it.headerUrl)
+                    }
+                }
+        }
+    }
+
+    fun retrySyncProfileImages() {
+        syncAvatarToServer()
+        syncHeaderToServer()
     }
 
     fun computeStats(memories: List<MemoryEntity>): MemoryStats {

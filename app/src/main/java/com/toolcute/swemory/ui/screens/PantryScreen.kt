@@ -66,6 +66,8 @@ import com.toolcute.swemory.ui.components.HopeDialog
 import com.toolcute.swemory.ui.components.MemoryTile
 import com.toolcute.swemory.ui.components.VibeChip
 import com.toolcute.swemory.ui.components.VibeDot
+import com.toolcute.swemory.ui.i18n.memoriesText
+import com.toolcute.swemory.ui.i18n.tr
 import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.formatShortDay
 import com.toolcute.swemory.ui.formatSize
@@ -118,7 +120,7 @@ fun PantryScreen(
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            "${memories.size} воспоминаний · ${formatSize(totalBytes)}",
+                            "${memoriesText(memories.size)} · ${formatSize(totalBytes)}",
                             color = palette.muted,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -150,7 +152,7 @@ fun PantryScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "Случайные кадры",
+                            tr("Случайные кадры", "Random shots", "ランダム写真"),
                             color = palette.text,
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f),
@@ -175,7 +177,7 @@ fun PantryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "Все воспоминания",
+                        tr("Все воспоминания", "All memories", "すべての思い出"),
                         color = palette.text,
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
@@ -191,7 +193,7 @@ fun PantryScreen(
             if (memories.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(
-                        title = "В пантри пока тихо",
+                        title = tr("В пантри пока тихо", "Pantry is quiet", "パントリーは静かです"),
                         body = "Нажмите на камеру внизу и сохраните первый маленький кадр. Он займёт меньше места, чем одно сообщение в мессенджере.",
                         icon = SwemoryIcons.Camera,
                     )
@@ -315,7 +317,7 @@ private fun MorphCarousel(
             ) {
                 AsyncImage(
                     model = File(items[(page + 1) % items.size].filePath),
-                    contentDescription = "Следующее воспоминание",
+                    contentDescription = tr("Следующее воспоминание", "Next memory", "次の思い出"),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -460,7 +462,7 @@ private fun CarouselMeta(memory: MemoryEntity, modifier: Modifier = Modifier) {
                         modifier = Modifier.size(11.dp),
                     )
                     Text(
-                        "особое",
+                        tr("особое", "special", "特別"),
                         color = Color(0xFFF6D7B8),
                         fontSize = 9.sp,
                         modifier = Modifier.padding(start = 4.dp),
@@ -480,7 +482,7 @@ private fun CarouselMeta(memory: MemoryEntity, modifier: Modifier = Modifier) {
             )
             val place = memoryPlace(memory.city, memory.country)
             Text(
-                place ?: "маленькое воспоминание",
+                place ?: tr("маленькое воспоминание", "a small memory", "小さな思い出"),
                 color = Color.White.copy(alpha = 0.7f),
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -503,12 +505,12 @@ private fun PlaceholderCard(onClick: () -> Unit) {
             modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
         ) {
             Text(
-                "Первый кадр",
+                tr("Первый кадр", "First shot", "最初の一枚"),
                 color = palette.text,
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
-                "нажмите, чтобы снять",
+                tr("нажмите, чтобы снять", "tap to capture", "タップして撮影"),
                 color = palette.muted,
                 style = MaterialTheme.typography.labelSmall,
             )

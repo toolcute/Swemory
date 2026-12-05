@@ -2,7 +2,10 @@ package com.toolcute.swemory.data
 
 import android.content.Context
 import android.net.Uri
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -16,19 +19,26 @@ class MemoryRepository(
     private val hopeMutex = Mutex()
     private val deleteMutex = Mutex()
 
-    val memories: Flow<List<MemoryEntity>> = dao.observeAll()
+    private val ownerKey: String get() = prefs.activeSpaceKey
 
-    val totalBytes: Flow<Long> = dao.observeAll().map { list -> list.sumOf { it.sizeBytes } }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val memories: Flow<List<MemoryEntity>> = prefs.account
+        .map { it.activeSpaceKey }
+        .distinctUntilChanged()
+        .flatMapLatest { dao.observeAll(it) }
 
-    suspend fun allMemories(): List<MemoryEntity> = dao.getAll()
+    val totalBytes: Flow<Long> = memories.map { list -> list.sumOf { it.sizeBytes } }
 
-    suspend fun count(): Int = dao.count()
+    suspend fun allMemories(): List<MemoryEntity> = dao.getAll(ownerKey)
 
-    suspend fun get(id: Long): MemoryEntity? = dao.getById(id)
+    suspend fun count(): Int = dao.count(ownerKey)
+
+    suspend fun get(id: Long): MemoryEntity? = dao.getById(id, ownerKey)
 
     suspend fun add(memory: MemoryEntity): Long {
-        val id = dao.insert(memory)
-        prefs.claimMilestones(dao.count())
+        val space = ownerKey
+        val id = dao.insert(memory.copy(ownerKey = space))
+        prefs.claimMilestones(dao.count(space))
         return id
     }
 
@@ -37,7 +47,7 @@ class MemoryRepository(
     }
 
     suspend fun assignHope(id: Long): HopeResult = hopeMutex.withLock {
-        val memory = dao.getById(id) ?: return@withLock HopeResult.NotEnough
+        val memory = dao.getById(id, ownerKey) ?: return@withLock HopeResult.NotEnough
         if (memory.specialMarks >= MemoryDao.MAX_SPECIAL_MARKS) return@withLock HopeResult.AlreadyFull
         if (prefs.hope.value.balance <= 0) return@withLock HopeResult.NotEnough
         if (!dao.assignHope(id)) return@withLock HopeResult.AlreadyFull
@@ -46,7 +56,10 @@ class MemoryRepository(
     }
 
     suspend fun exchangeTwoForHope(firstId: Long, secondId: Long): HopeResult = hopeMutex.withLock {
-        if (!dao.exchangeTwoForHope(firstId, secondId)) HopeResult.InvalidSelection
+        val space = ownerKey
+        val first = dao.getById(firstId, space) ?: return@withLock HopeResult.InvalidSelection
+        val second = dao.getById(secondId, space) ?: return@withLock HopeResult.InvalidSelection
+        if (!dao.exchangeTwoForHope(first.id, second.id)) HopeResult.InvalidSelection
         else {
             prefs.addHope(1)
             HopeResult.Ok
@@ -54,6 +67,7 @@ class MemoryRepository(
     }
 
     suspend fun delete(memory: MemoryEntity): DeleteResult = deleteMutex.withLock {
+        if (memory.ownerKey != ownerKey) return@withLock DeleteResult.WeeklyLimit
         if (memory.specialMarks > 0) return@withLock DeleteResult.Special
         if (!prefs.tryConsumeDeletion()) return@withLock DeleteResult.WeeklyLimit
         dao.delete(memory)

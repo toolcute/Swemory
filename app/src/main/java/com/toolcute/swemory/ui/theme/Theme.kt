@@ -2,13 +2,11 @@ package com.toolcute.swemory.ui.theme
 
 import android.app.Activity
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,6 +27,8 @@ import androidx.core.view.WindowCompat
 import com.toolcute.swemory.R
 import com.toolcute.swemory.data.AppSettings
 import com.toolcute.swemory.data.Vibes
+import com.toolcute.swemory.ui.i18n.AppLang
+import com.toolcute.swemory.ui.i18n.LocalLang
 
 data class SwemoryPalette(
     val id: Int,
@@ -66,64 +66,28 @@ val SwemoryThemes = listOf(
         border = Color(0xFF3E2C22),
         bannerStart = Color(0xFFF7C6A8),
         bannerEnd = Color(0xFFC9835E),
-        vibeId = 0,
+        vibeId = 4,
     ),
     SwemoryPalette(
         id = 1,
         title = "Monet",
-        dark = false,
-        bg = Color(0xFFF2EADF),
-        bgAlt = Color(0xFFE9DFD1),
-        surface = Color(0xFFFBF5EC),
-        surfaceHigh = Color(0xFFE7DAC8),
-        accent = Color(0xFF7E8F6E),
-        accentSoft = Color(0xFFC7D3B5),
-        onAccent = Color(0xFF1F2A18),
-        text = Color(0xFF332D26),
-        muted = Color(0xFF7A6E61),
-        border = Color(0xFFD6C8B5),
-        bannerStart = Color(0xFFDCE8CE),
-        bannerEnd = Color(0xFFAFC7A2),
-        vibeId = 6,
+        dark = true,
+        bg = Color(0xFF11150F),
+        bgAlt = Color(0xFF161C13),
+        surface = Color(0xFF1B221A),
+        surfaceHigh = Color(0xFF263326),
+        accent = Color(0xFFA8C79A),
+        accentSoft = Color(0xFF3B4D36),
+        onAccent = Color(0xFF17200F),
+        text = Color(0xFFECF2E6),
+        muted = Color(0xFFA5B29C),
+        border = Color(0xFF35422F),
+        bannerStart = Color(0xFF5A7350),
+        bannerEnd = Color(0xFF2E422D),
+        vibeId = 0,
     ),
     SwemoryPalette(
         id = 2,
-        title = "Светлый",
-        dark = false,
-        bg = Color(0xFFF7F5F2),
-        bgAlt = Color(0xFFF0ECE7),
-        surface = Color(0xFFFFFFFF),
-        surfaceHigh = Color(0xFFEEEAE5),
-        accent = Color(0xFFB26A4E),
-        accentSoft = Color(0xFFF0D3C5),
-        onAccent = Color(0xFFFFFFFF),
-        text = Color(0xFF1E1B18),
-        muted = Color(0xFF7C746C),
-        border = Color(0xFFE2DCD5),
-        bannerStart = Color(0xFFF7C6A8),
-        bannerEnd = Color(0xFFE7A17E),
-        vibeId = 4,
-    ),
-    SwemoryPalette(
-        id = 3,
-        title = "Тёмный",
-        dark = true,
-        bg = Color(0xFF0A0A0B),
-        bgAlt = Color(0xFF111114),
-        surface = Color(0xFF17171A),
-        surfaceHigh = Color(0xFF222227),
-        accent = Color(0xFFE9B493),
-        accentSoft = Color(0xFF4A382D),
-        onAccent = Color(0xFF241209),
-        text = Color(0xFFF2EFEA),
-        muted = Color(0xFF9A948E),
-        border = Color(0xFF2A2A30),
-        bannerStart = Color(0xFF5B6B8C),
-        bannerEnd = Color(0xFF2D3548),
-        vibeId = 8,
-    ),
-    SwemoryPalette(
-        id = 4,
         title = "Зелёный",
         dark = true,
         bg = Color(0xFF0C150F),
@@ -141,6 +105,13 @@ val SwemoryThemes = listOf(
         vibeId = 1,
     ),
 )
+
+fun normalizeThemeId(id: Int): Int = when (id) {
+    4 -> 2
+    3 -> 0
+    in 0..2 -> id
+    else -> 0
+}
 
 /**
  * A dark companion for Monet used on devices without Material You. It keeps
@@ -171,18 +142,13 @@ private val MonetDark = SwemoryPalette(
  */
 @Composable
 private fun rememberMonetPalette(): SwemoryPalette {
-    val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val scheme = if (dark) {
-            dynamicDarkColorScheme(context)
-        } else {
-            dynamicLightColorScheme(context)
-        }
+        val scheme = dynamicDarkColorScheme(context)
         return SwemoryPalette(
             id = 1,
             title = "Monet",
-            dark = dark,
+            dark = true,
             bg = scheme.background,
             bgAlt = scheme.surfaceVariant,
             surface = scheme.surface,
@@ -195,10 +161,10 @@ private fun rememberMonetPalette(): SwemoryPalette {
             border = scheme.outlineVariant,
             bannerStart = scheme.primaryContainer,
             bannerEnd = scheme.tertiaryContainer,
-            vibeId = nearestVibe(scheme.primary),
+            vibeId = 0,
         )
     }
-    return if (dark) MonetDark else SwemoryThemes[1]
+    return MonetDark
 }
 
 private fun nearestVibe(color: Color): Int {
@@ -315,13 +281,8 @@ val LocalSwemory = staticCompositionLocalOf { SwemoryThemes[0] }
 @Composable
 fun SwemoryTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val monet = rememberMonetPalette()
-    val palette = if (settings.themeId == 1) {
-        monet
-    } else {
-        SwemoryThemes.getOrElse(settings.themeId) {
-            if (isSystemInDarkTheme()) SwemoryThemes[0] else SwemoryThemes[2]
-        }
-    }
+    val themeId = normalizeThemeId(settings.themeId)
+    val palette = if (themeId == 1) monet else SwemoryThemes[themeId]
     val scheme = if (palette.dark) {
         darkColorScheme(
             primary = palette.accent,
@@ -361,7 +322,10 @@ fun SwemoryTheme(settings: AppSettings, content: @Composable () -> Unit) {
         }
     }
 
-    CompositionLocalProvider(LocalSwemory provides palette) {
+    CompositionLocalProvider(
+        LocalSwemory provides palette,
+        LocalLang provides AppLang.from(settings.language),
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = swemoryTypography(settings.fontChoice),

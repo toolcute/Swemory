@@ -29,8 +29,9 @@ import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 
 enum class SwemoryTab(val route: String, val label: String, val icon: ImageVector) {
+    List("list", "List", SwemoryIcons.Feed),
     Pantry("pantry", "Pantry", SwemoryIcons.Pantry),
-    Camera("camera", "Camera", SwemoryIcons.Camera),
+    Camera("camera", "Cam", SwemoryIcons.Camera),
     Map("map", "Map", SwemoryIcons.Map),
     Me("me", "Me", SwemoryIcons.Person),
 }

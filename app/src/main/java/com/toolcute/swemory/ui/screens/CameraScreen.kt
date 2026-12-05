@@ -79,6 +79,8 @@ import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.VibeDot
 import com.toolcute.swemory.ui.components.VibeIcon
+import com.toolcute.swemory.ui.i18n.vibeName
+import com.toolcute.swemory.ui.i18n.tr
 import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.formatSize
 import com.toolcute.swemory.ui.theme.LocalSwemory
@@ -272,7 +274,7 @@ fun CameraScreen(
                 ) {
                     Icon(
                         if (hasLocationPermission) SwemoryIcons.LocationPin else SwemoryIcons.LocationOff,
-                        contentDescription = "Геометка",
+                        contentDescription = tr("Геометка", "Location", "位置情報"),
                         tint = if (hasLocationPermission) palette.accent else palette.muted,
                         modifier = Modifier.size(19.dp),
                     )
@@ -291,7 +293,7 @@ fun CameraScreen(
                     )
                     Spacer(Modifier.size(6.dp))
                     Text(
-                        "Кадр для шапки профиля",
+                        tr("Кадр для шапки профиля", "Photo for profile header", "プロフィールヘッダー用"),
                         color = palette.text,
                         style = MaterialTheme.typography.labelSmall,
                     )
@@ -324,19 +326,19 @@ fun CameraScreen(
                     if (hintExpanded) {
                         Column {
                             Text(
-                                vibe.title,
+                                vibeName(vibe.id),
                                 color = palette.text,
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                "Вайб этого кадра",
+                                tr("Вайб этого кадра", "The vibe of this shot", "この写真の雰囲気"),
                                 color = palette.muted,
                                 fontSize = 9.sp,
                             )
                         }
                     } else {
                         Text(
-                            vibe.title,
+                            vibeName(vibe.id),
                             color = palette.text,
                             style = MaterialTheme.typography.labelLarge,
                         )
@@ -394,18 +396,20 @@ fun CameraScreen(
                 exit = fadeOut(),
             ) {
                 savedNote?.let { note ->
-                    GlassPill {
+                    GlassPill(onClick = { viewModel.requestPublish(note.id) }) {
                         Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.accent, modifier = Modifier.size(13.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
                             buildString {
-                                append(Vibes.byId(note.vibeId).title)
+                                append(vibeName(note.vibeId))
                                 append(" · ")
                                 append(formatSize(note.size))
                             },
                             color = palette.text,
                             style = MaterialTheme.typography.labelSmall,
                         )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(SwemoryIcons.Feed, contentDescription = null, tint = palette.accent, modifier = Modifier.size(12.dp))
                     }
                 }
             }
@@ -429,12 +433,12 @@ fun CameraScreen(
                     if (latest != null) {
                         AsyncImage(
                             model = File(latest.filePath),
-                            contentDescription = "В пантри",
+                            contentDescription = tr("В пантри", "In Pantry", "パントリーへ"),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)),
                         )
                     } else {
-                        Icon(SwemoryIcons.Pantry, contentDescription = "В пантри", tint = palette.muted, modifier = Modifier.size(21.dp))
+                        Icon(SwemoryIcons.Pantry, contentDescription = tr("В пантри", "In Pantry", "パントリーへ"), tint = palette.muted, modifier = Modifier.size(21.dp))
                     }
                 }
 
@@ -512,14 +516,14 @@ fun CameraScreen(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Icon(SwemoryIcons.Camera, contentDescription = "Снять", tint = palette.onAccent, modifier = Modifier.size(27.dp))
+                            Icon(SwemoryIcons.Camera, contentDescription = tr("Снять", "Capture", "撮影"), tint = palette.onAccent, modifier = Modifier.size(27.dp))
                         }
                     }
                 }
 
                 IconCircleButton(
                     icon = SwemoryIcons.Flip,
-                    contentDescription = "Сменить камеру",
+                    contentDescription = tr("Сменить камеру", "Switch camera", "カメラ切替"),
                     size = 52,
                     onClick = {
                         frontCamera = !frontCamera
@@ -530,7 +534,7 @@ fun CameraScreen(
 
             Spacer(Modifier.height(10.dp))
             Text(
-                "1:1 · 320 × 320 · примерно 10 КБ",
+                tr("1:1 · 320 × 320 · примерно 10 КБ", "1:1 · 320 × 320 · about 10 KB", "1:1 · 320 × 320 · 約10KB"),
                 color = palette.muted,
                 style = MaterialTheme.typography.labelSmall,
             )
@@ -557,14 +561,14 @@ fun CameraScreen(
                     Spacer(Modifier.height(10.dp))
                     GlassPill {
                         Text(
-                            "Особое воспоминание",
+                            tr("Особое воспоминание", "Special memory", "特別な思い出"),
                             color = palette.text,
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Редкий кадр в пантри",
+                        tr("Редкий кадр в пантри", "A rare shot in Pantry", "パントリーの珍しい一枚"),
                         color = palette.muted,
                         style = MaterialTheme.typography.labelSmall,
                     )

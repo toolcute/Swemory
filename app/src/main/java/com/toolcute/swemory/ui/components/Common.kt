@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.toolcute.swemory.R
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.ui.icons.SwemoryIcons
+import com.toolcute.swemory.ui.i18n.vibeName
 import com.toolcute.swemory.ui.theme.LocalSwemory
 
 @Composable
@@ -217,7 +218,7 @@ fun VibeChip(vibeId: Int, modifier: Modifier = Modifier, prefix: String? = null)
     ) {
         VibeDot(vibeId, 15)
         Text(
-            text = listOfNotNull(prefix, vibe.title).joinToString(" · "),
+            text = listOfNotNull(prefix, vibeName(vibe.id)).joinToString(" · "),
             color = palette.text,
             style = MaterialTheme.typography.labelSmall,
         )

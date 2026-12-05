@@ -62,6 +62,7 @@ fun AvatarImage(
     memories: List<MemoryEntity>,
     size: Int,
     modifier: Modifier = Modifier,
+    remoteUrl: String? = null,
 ) {
     val palette = LocalSwemory.current
     val photoPath = remember(profile.avatarPhotoId, memories) {
@@ -85,6 +86,13 @@ fun AvatarImage(
         if (bitmap != null) {
             androidx.compose.foundation.Image(
                 bitmap = bitmap.asImageBitmap(),
+                contentDescription = "Аватар",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (!remoteUrl.isNullOrBlank()) {
+            coil.compose.AsyncImage(
+                model = remoteUrl,
                 contentDescription = "Аватар",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -156,225 +164,4 @@ fun PhotoChooserDialog(
             }
         }
     }
-}
-
-private val pixelPalette = listOf(
-    Color(0xFFF6E6D8),
-    Color(0xFFF2B392),
-    Color(0xFFC9835E),
-    Color(0xFF7A4B34),
-    Color(0xFF3A2519),
-    Color(0xFF2A1A12),
-    Color(0xFF9BC48A),
-    Color(0xFFE0B36A),
-    Color(0xFF6C7BC2),
-    Color(0xFFB8A1D8),
-    Color(0xFFE0A0A0),
-    Color(0xFF8FD0C0),
-)
-
-@Composable
-fun PixelEditorDialog(
-    initial: IntArray,
-    onDismiss: () -> Unit,
-    onSave: (IntArray) -> Unit,
-) {
-    val palette = LocalSwemory.current
-    var pixels by remember { mutableStateOf(initial.copyOf()) }
-    var selectedColor by remember { mutableIntStateOf(0xFFC9835E.toInt()) }
-    var eraser by remember { mutableStateOf(false) }
-    val grid = AvatarStore.GRID
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.6f))
-                .clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 20.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(palette.surface)
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
-                    .padding(20.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Пиксельный аватар", color = palette.text, style = MaterialTheme.typography.titleLarge)
-                        Text("16 × 16 · рисуйте пальцем", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    IconCircleButton(SwemoryIcons.Close, "Закрыть", size = 34, onClick = onDismiss)
-                }
-                Spacer(Modifier.height(14.dp))
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF1A120E))
-                        .border(1.dp, palette.border, RoundedCornerShape(14.dp))
-                        .pointerInput(selectedColor, eraser) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown()
-                                fun paint(position: Offset) {
-                                    val cell = size.width / grid.toFloat()
-                                    val x = (position.x / cell).toInt().coerceIn(0, grid - 1)
-                                    val y = (position.y / cell).toInt().coerceIn(0, grid - 1)
-                                    val updated = pixels.copyOf()
-                                    updated[y * grid + x] = if (eraser) 0 else selectedColor
-                                    pixels = updated
-                                }
-                                paint(down.position)
-                                down.consume()
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) break
-                                    paint(change.position)
-                                    change.consume()
-                                }
-                            }
-                        },
-                ) {
-                    val cell = size.width / grid
-                    for (y in 0 until grid) {
-                        for (x in 0 until grid) {
-                            val color = pixels[y * grid + x]
-                            if (color == 0) {
-                                val checker = if ((x + y) % 2 == 0) Color(0xFF241A15) else Color(0xFF1A120E)
-                                drawRect(
-                                    color = checker,
-                                    topLeft = Offset(x * cell, y * cell),
-                                    size = Size(cell, cell),
-                                )
-                            } else {
-                                drawRect(
-                                    color = Color(color),
-                                    topLeft = Offset(x * cell, y * cell),
-                                    size = Size(cell + 0.5f, cell + 0.5f),
-                                )
-                            }
-                        }
-                    }
-                    for (i in 0..grid) {
-                        drawLine(
-                            color = Color.White.copy(alpha = 0.06f),
-                            start = Offset(i * cell, 0f),
-                            end = Offset(i * cell, size.height),
-                            strokeWidth = 1f,
-                        )
-                        drawLine(
-                            color = Color.White.copy(alpha = 0.06f),
-                            start = Offset(0f, i * cell),
-                            end = Offset(size.width, i * cell),
-                            strokeWidth = 1f,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    pixelPalette.take(6).forEach { color ->
-                        ColorSwatch(
-                            color = color,
-                            selected = !eraser && selectedColor == color.toArgb(),
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                selectedColor = color.toArgb()
-                                eraser = false
-                            },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    pixelPalette.drop(6).forEach { color ->
-                        ColorSwatch(
-                            color = color,
-                            selected = !eraser && selectedColor == color.toArgb(),
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                selectedColor = color.toArgb()
-                                eraser = false
-                            },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(if (eraser) palette.accent else palette.surfaceHigh)
-                            .clickable { eraser = !eraser }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "Ластик",
-                            color = if (eraser) palette.onAccent else palette.text,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
-                    Spacer(Modifier.size(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(palette.surfaceHigh)
-                            .clickable {
-                                pixels = AvatarStore.blank()
-                                eraser = false
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(SwemoryIcons.Delete, contentDescription = null, tint = palette.muted, modifier = Modifier.size(13.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("Очистить", color = palette.text, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AccentButton(
-                        text = "Сохранить",
-                        modifier = Modifier.weight(1f),
-                        icon = SwemoryIcons.Check,
-                        onClick = { onSave(pixels) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ColorSwatch(
-    color: Color,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val palette = LocalSwemory.current
-    Box(
-        modifier = modifier
-            .aspectRatio(1f)
-            .clip(CircleShape)
-            .background(color)
-            .border(
-                if (selected) 2.dp else 1.dp,
-                if (selected) palette.text else palette.border.copy(alpha = 0.4f),
-                CircleShape,
-            )
-            .clickable(onClick = onClick),
-    )
 }

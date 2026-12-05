@@ -194,6 +194,7 @@ fun SwemoryDialog(
                 Spacer(Modifier.height(16.dp))
                 content()
             }
+            BetaOverlay()
         }
     }
 }
@@ -266,6 +267,7 @@ fun SwemoryCenterCard(
                 )
                 Spacer(Modifier.height(6.dp))
             }
+            BetaOverlay()
         }
     }
 }

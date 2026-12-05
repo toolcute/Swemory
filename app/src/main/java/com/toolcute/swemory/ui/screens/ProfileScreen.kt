@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,8 +33,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -47,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.toolcute.swemory.R
@@ -54,6 +62,7 @@ import com.toolcute.swemory.data.HopeMilestones
 import com.toolcute.swemory.data.SpecialChance
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.UserProfile
+import com.toolcute.swemory.data.social.SocialUser
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.image.AvatarStore
 import com.toolcute.swemory.image.CardPalette
@@ -67,15 +76,21 @@ import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.KeyValueRow
 import com.toolcute.swemory.ui.components.PhotoChooserDialog
-import com.toolcute.swemory.ui.components.PixelEditorDialog
+import com.toolcute.swemory.ui.components.PersonaDialog
+import com.toolcute.swemory.ui.components.PostDetailDialog
+import com.toolcute.swemory.ui.components.RoleBadge
+import com.toolcute.swemory.ui.components.SocialAvatar
 import com.toolcute.swemory.ui.components.SectionTitle
 import com.toolcute.swemory.ui.components.SwemoryCard
 import com.toolcute.swemory.ui.components.SwemoryCenterCard
 import com.toolcute.swemory.ui.components.SwemoryDialog
 import com.toolcute.swemory.ui.components.SwemoryCenterCard
 import com.toolcute.swemory.ui.components.VibeDot
+import com.toolcute.swemory.ui.components.VibeIcon
 import com.toolcute.swemory.ui.formatShortDay
 import com.toolcute.swemory.ui.formatSize
+import com.toolcute.swemory.ui.i18n.vibeName
+import com.toolcute.swemory.ui.i18n.tr
 import com.toolcute.swemory.ui.icons.SwemoryIcons
 import com.toolcute.swemory.ui.theme.LocalSwemory
 import com.toolcute.swemory.util.ShareHelper
@@ -89,25 +104,46 @@ fun ProfileScreen(
     viewModel: MainViewModel,
     onOpenSettings: () -> Unit,
     onOpenCamera: () -> Unit,
+    onOpenStats: () -> Unit,
+    onOpenModeration: () -> Unit,
+    onRegister: () -> Unit,
+    onStartTour: () -> Unit,
 ) {
     val palette = LocalSwemory.current
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val hope by viewModel.hope.collectAsStateWithLifecycle()
     val deletion by viewModel.deletion.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    val myPublicPosts by viewModel.myPublicPosts.collectAsStateWithLifecycle()
     val stats = remember(memories) { viewModel.computeStats(memories) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) { viewModel.refreshMyPublicPosts(); viewModel.refreshMe() }
 
     var showShare by remember { mutableStateOf(false) }
     var showName by remember { mutableStateOf(false) }
     var showAvatarMenu by remember { mutableStateOf(false) }
     var showPhotoPicker by remember { mutableStateOf(false) }
-    var showPixelEditor by remember { mutableStateOf(false) }
     var showHeaderMenu by remember { mutableStateOf(false) }
     var showHeaderPicker by remember { mutableStateOf(false) }
     var showChance by remember { mutableStateOf(false) }
-    var statDetail by remember { mutableStateOf<StatDetail?>(null) }
+    var showCards by remember { mutableStateOf(false) }
+    var openPublicPost by remember { mutableStateOf<String?>(null) }
+    val socialUser = remember(account, profile) {
+        SocialUser(
+            id = account.userId ?: profile.idWord,
+            name = profile.name,
+            role = account.role,
+            verified = account.verified,
+            frozen = account.frozen,
+            avatarUrl = account.avatarUrl,
+            headerUrl = account.headerUrl,
+            createdAt = profile.firstLaunch,
+        )
+    }
     var sharing by remember { mutableStateOf(false) }
     var nameDraft by remember(profile.name) { mutableStateOf(profile.name) }
 
@@ -139,21 +175,26 @@ fun ProfileScreen(
 
         SwemoryCard(corner = 30) {
             Box(Modifier.fillMaxWidth().height(158.dp)) {
-                HeaderBanner(
-                    profile = profile,
-                    memories = memories,
-                    onClick = { showHeaderMenu = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(118.dp),
-                )
+                key(account.activeSpaceKey, account.headerUrl, profile.headerPhotoId, profile.defaultHeader) {
+                    HeaderBanner(
+                        profile = profile,
+                        memories = memories,
+                        remoteHeader = account.headerUrl,
+                        onClick = { showHeaderMenu = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(118.dp),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = 16.dp)
                         .clickable { showAvatarMenu = true },
                 ) {
-                    AvatarImage(profile = profile, memories = memories, size = 96)
+                    key(account.activeSpaceKey, account.avatarUrl, profile.avatarPhotoId, profile.avatarPath) {
+                        AvatarImage(profile = profile, memories = memories, size = 96, remoteUrl = account.avatarUrl)
+                    }
                 }
             }
             Column(Modifier.padding(horizontal = 18.dp)) {
@@ -161,7 +202,7 @@ fun ProfileScreen(
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                profile.name.ifBlank { "Без имени" },
+                                profile.name.ifBlank { tr("Без имени", "No name", "名前なし") },
                                 color = palette.text,
                                 style = MaterialTheme.typography.headlineSmall,
                             )
@@ -177,315 +218,153 @@ fun ProfileScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(SwemoryIcons.Edit, contentDescription = "Изменить имя", tint = palette.muted, modifier = Modifier.size(12.dp))
+                                Icon(SwemoryIcons.Edit, contentDescription = tr("Изменить имя", "Edit name", "名前を変更"), tint = palette.muted, modifier = Modifier.size(12.dp))
                             }
+                            Spacer(Modifier.size(5.dp))
+                            RoleBadge(socialUser, 16.dp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "@${profile.idWord}",
+                                "@${account.userId ?: profile.idWord}",
                                 color = palette.accent,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             )
                             Spacer(Modifier.size(5.dp))
-                            Icon(SwemoryIcons.Lock, contentDescription = null, tint = palette.muted, modifier = Modifier.size(10.dp))
-                            Spacer(Modifier.size(3.dp))
-                            Text("ID не меняется", color = palette.muted, fontSize = 10.sp)
+                            if (!account.isRegistered) {
+                                Text(tr(tr("гостевой режим", "guest mode", "ゲストモード"), "guest mode", "ゲストモード"), color = palette.muted, fontSize = 9.sp)
+                            } else {
+                                Icon(SwemoryIcons.Lock, contentDescription = null, tint = palette.muted, modifier = Modifier.size(10.dp))
+                                Spacer(Modifier.size(3.dp))
+                                Text(tr(tr("ID не меняется", "ID is permanent", "IDは変更できません"), "ID is permanent", "IDは変更できません"), color = palette.muted, fontSize = 10.sp)
+                            }
                         }
                     }
                     IconCircleButton(
                         icon = SwemoryIcons.Share,
-                        contentDescription = "Поделиться профилем",
+                        contentDescription = tr("Поделиться профилем", "Share profile", "プロフィールを共有"),
                         onClick = { showShare = true },
                     )
                 }
                 Spacer(Modifier.height(14.dp))
                 HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-                    ProfileMetric(stats.total.toString(), "воспоминаний", Modifier.weight(1f))
-                    ProfileMetric(stats.special.toString(), "особых", Modifier.weight(1f))
-                    ProfileMetric(formatShortDay(profile.firstLaunch), "первый день", Modifier.weight(1f))
+                    ProfileMetric(stats.total.toString(), tr("воспоминаний", "memories", "思い出"), Modifier.weight(1f))
+                    ProfileMetric(stats.special.toString(), tr("особых", "special", "特別"), Modifier.weight(1f))
+                    ProfileMetric(formatShortDay(profile.firstLaunch), tr("первый день", "first day", "最初の日"), Modifier.weight(1f))
                 }
                 HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
                 Spacer(Modifier.height(16.dp))
                 AccentButton(
-                    text = "Поделиться профилем",
+                    text = tr("Моя кикимора!!!", "My kikimora!!!", "私のキキーモラ!!!"),
                     modifier = Modifier.fillMaxWidth(),
-                    icon = SwemoryIcons.Share,
-                    onClick = { showShare = true },
+                    onClick = { showCards = true },
                 )
                 Spacer(Modifier.height(14.dp))
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        SectionTitle("Статистика")
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(
-                label = "Любимый день",
-                value = stats.topWeekday?.label ?: "пока нет",
-                detail = stats.topWeekday?.let { "${it.percent}% · ${it.count} фото" } ?: "снимите кадр",
+            ProfileActionCard(
+                title = tr("Статистика", "Statistics", "統計"),
+                subtitle = tr("Дни, часы, города и вайбы", "Days, hours, places and vibes", "日・時間・場所・雰囲気"),
                 icon = SwemoryIcons.Calendar,
-                onClick = { statDetail = StatDetail("Любимый день", stats.weekdayBreakdown) },
+                onClick = onOpenStats,
                 modifier = Modifier.weight(1f),
             )
-            StatCard(
-                label = "Любимый час",
-                value = stats.topHour?.label ?: "пока нет",
-                detail = stats.topHour?.let { "${it.percent}% · ${it.count} фото" } ?: "время подскажет",
-                icon = SwemoryIcons.Clock,
-                onClick = { statDetail = StatDetail("Любимый час", stats.hourBreakdown) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(
-                label = "Любимый город",
-                value = stats.topCity?.label ?: "пока нет",
-                detail = stats.topCity?.let { "${it.percent}% · ${it.count} фото" }
-                    ?: if (stats.located > 0) "город не определён" else "нужна геометка",
-                icon = SwemoryIcons.Globe,
-                onClick = { statDetail = StatDetail("Любимый город", stats.cityBreakdown) },
-                modifier = Modifier.weight(1f),
-            )
-            StatCard(
-                label = "Любимая страна",
-                value = stats.topCountry?.label ?: "пока нет",
-                detail = stats.topCountry?.let { "${it.percent}% · ${it.count} фото" }
-                    ?: if (stats.located > 0) "страна не определена" else "нужна геометка",
-                icon = SwemoryIcons.Globe,
-                onClick = { statDetail = StatDetail("Любимая страна", stats.countryBreakdown) },
+            ProfileActionCard(
+                title = tr("Шанс особого", "Special chance", "特別の確率"),
+                subtitle = SpecialChance.formatPercent(stats.total),
+                icon = SwemoryIcons.Sparkle,
+                onClick = { showChance = true },
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Spacer(Modifier.height(10.dp))
-        SwemoryCard {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Особые воспоминания",
-                        color = palette.text,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        "${stats.specialPercent}%",
-                        color = palette.accent,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(9.dp)
-                        .clip(CircleShape)
-                        .background(palette.surfaceHigh),
-                ) {
-                    if (stats.total > 0) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(stats.special.toFloat() / stats.total)
-                                .height(9.dp)
-                                .clip(CircleShape)
-                                .background(palette.accent),
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        SwemoryCard(
-            modifier = Modifier.clickable { showChance = true },
-        ) {
+        if (account.isStaff) {
+            Spacer(Modifier.height(10.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.surface)
+                    .border(1.dp, palette.border.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+                    .clickable(onClick = onOpenModeration)
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(36.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
+                    Modifier.size(38.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(SwemoryIcons.Sparkle, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                    Icon(SwemoryIcons.Shield, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.size(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Шанс особого", color = palette.text, style = MaterialTheme.typography.titleMedium)
-                    Text("На следующий кадр", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Панель модерации", "Moderation panel", "モデレーションパネル"), color = palette.text, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Жалобы, посты, роли и состояние сервера", "Reports, posts, roles and server status", "通報・投稿・役割・サーバー状態"), color = palette.muted, fontSize = 10.sp)
                 }
-                Text(
-                    SpecialChance.formatPercent(stats.total),
-                    color = palette.accent,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Text("→", color = palette.accent, fontSize = 18.sp)
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-        SwemoryCard {
-            Column(Modifier.padding(16.dp)) {
-                Text("Вайбы", color = palette.text, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(12.dp))
-                Vibes.all.forEach { vibe ->
-                    val vibeId = vibe.id
-                    val stat = stats.vibeStats.firstOrNull { it.vibeId == vibeId }
-                    val count = stat?.count ?: 0
-                    val percent = stat?.percent ?: 0
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        VibeDot(vibeId, 16)
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            Vibes.byId(vibeId).title,
-                            color = if (count > 0) palette.text else palette.muted,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1.05f),
-                        )
-                        Box(
-                            Modifier
-                                .weight(1.2f)
-                                .height(5.dp)
-                                .clip(CircleShape)
-                                .background(palette.surfaceHigh),
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(percent / 100f)
-                                    .height(5.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(Vibes.byId(vibeId).color)),
-                            )
-                        }
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            "$percent%",
-                            color = if (count > 0) palette.text else palette.muted,
-                            fontSize = 11.sp,
-                            modifier = Modifier.width(34.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        SwemoryCard {
-            Column(Modifier.padding(16.dp)) {
-                Text("Хранилище", color = palette.text, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
-                KeyValueRow("Все фото", "${stats.total}")
-                KeyValueRow("Занято", formatSize(stats.totalBytes))
-                KeyValueRow("В среднем", formatSize(stats.averageBytes))
-                KeyValueRow("С геометкой", "${stats.located} из ${stats.total}")
-                KeyValueRow("Сегодня", "${stats.photosToday}")
-                KeyValueRow("Дней со мной", "${stats.daysActive}")
-                KeyValueRow("Удаления на неделе", "${deletion.remaining} из ${deletion.limit}")
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Надежды",
-                color = palette.text,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
+        if (!account.isRegistered) {
+            Spacer(Modifier.height(10.dp))
             Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(palette.accent.copy(alpha = 0.15f))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.accent.copy(alpha = 0.1f))
+                    .clickable(onClick = onRegister)
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(SwemoryIcons.Hope, contentDescription = null, tint = palette.accent, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.size(4.dp))
-                Text("${hope.balance}", color = palette.accent, style = MaterialTheme.typography.labelLarge)
+                Icon(SwemoryIcons.Sparkle, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Зарегистрироваться", color = palette.text, style = MaterialTheme.typography.titleMedium)
+                    Text("Открыть Memory List, публикации и комментарии", color = palette.muted, fontSize = 10.sp)
+                }
+                Text("→", color = palette.accent, fontSize = 18.sp)
             }
         }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle(tr("Мои публикации", "My posts", "私の投稿"))
         Spacer(Modifier.height(10.dp))
-        SwemoryCard {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        hope.balance.toString(),
-                        color = palette.accent,
-                        style = MaterialTheme.typography.displayLarge,
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        "свободных меток на руках",
-                        color = palette.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(bottom = 5.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                val next = HopeMilestones.steps.firstOrNull { it.photos !in hope.claimedSteps }
-                val current = HopeMilestones.steps
-                    .filter { it.photos in hope.claimedSteps }
-                    .maxByOrNull { it.photos }
-                val shown = listOfNotNull(current, next).distinctBy { it.photos }
-                shown.forEach { step ->
-                    val claimed = step.photos in hope.claimedSteps
-                    val isNext = step == next
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+        if (!account.isRegistered) {
+            Text(
+                tr("Публичная витрина появится после регистрации.", "Your public showcase appears after registration.", "登録後に公開ショーケースが表示されます。"),
+                color = palette.muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else if (myPublicPosts.isEmpty()) {
+            Text(
+                tr("Пока пусто. Выбери фото в Pantry и опубликуй его в Memory List.", "Nothing yet. Pick a photo in Pantry and publish it to Memory List.", "まだ何もありません。Pantryの写真をMemory Listに投稿してください。"),
+                color = palette.muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else {
+            myPublicPosts.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    row.forEach { post ->
                         Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(if (claimed) palette.accent else palette.surfaceHigh),
-                            contentAlignment = Alignment.Center,
+                            Modifier
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(palette.surfaceHigh)
+                                .clickable { openPublicPost = post.id },
                         ) {
-                            if (claimed) {
-                                Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(12.dp))
-                            } else {
-                                Text((HopeMilestones.steps.indexOf(step) + 1).toString(), color = palette.muted, fontSize = 9.sp)
-                            }
-                        }
-                        Spacer(Modifier.size(10.dp))
-                        Text(
-                            step.title,
-                            color = palette.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            if (claimed) "получена" else "следующая",
-                            color = if (isNext) palette.accent else palette.muted,
-                            fontSize = 10.sp,
-                        )
-                    }
-                    if (isNext) {
-                        val previous = current?.photos ?: 0
-                        val left = (step.photos - stats.total).coerceAtLeast(0)
-                        val span = (step.photos - previous).coerceAtLeast(1)
-                        val done = (stats.total - previous).coerceIn(0, span)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("ещё $left фото", color = palette.accent, style = MaterialTheme.typography.labelSmall)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Box(
-                            Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(palette.surfaceHigh),
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(done.toFloat() / span)
-                                    .height(6.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.accent),
+                            AsyncImage(
+                                model = post.imageUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
                     }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -499,11 +378,22 @@ fun ProfileScreen(
         )
     }
 
+    if (showCards) {
+        PersonaDialog(
+            user = socialUser,
+            stats = stats,
+            initialVibeId = memories.firstOrNull()?.vibeId ?: settings.favouriteVibeId,
+            onDismiss = { showCards = false },
+            onStartTour = onStartTour,
+        )
+    }
+
     if (showShare) {
         ShareProfileDialog(
             profile = profile,
             stats = stats,
             memories = memories,
+            remoteHeader = account.headerUrl,
             sharing = sharing,
             onDismiss = { showShare = false },
             onShare = {
@@ -560,7 +450,7 @@ fun ProfileScreen(
         SwemoryCenterCard(
             onDismiss = { showAvatarMenu = false },
             title = "Аватар",
-            subtitle = "Фото из пантри или рисунок 16 × 16",
+            subtitle = "Фото из пантри",
         ) {
             AvatarOption(
                 icon = SwemoryIcons.Camera,
@@ -569,16 +459,6 @@ fun ProfileScreen(
                 onClick = {
                     showAvatarMenu = false
                     showPhotoPicker = true
-                },
-            )
-            Spacer(Modifier.height(10.dp))
-            AvatarOption(
-                icon = SwemoryIcons.Brush,
-                title = "Пиксельный редактор",
-                subtitle = "Сетка 16 × 16, кисть, ластик и очистка",
-                onClick = {
-                    showAvatarMenu = false
-                    showPixelEditor = true
                 },
             )
             if (profile.hasCustomAvatar) {
@@ -661,23 +541,20 @@ fun ProfileScreen(
         )
     }
 
-    if (showPixelEditor) {
-        PixelEditorDialog(
-            initial = AvatarStore.loadGrid(profile.avatarPath) ?: AvatarStore.defaultArt(),
-            onDismiss = { showPixelEditor = false },
-            onSave = { pixels ->
-                scope.launch {
-                    withContext(Dispatchers.Default) { viewModel.savePixelAvatar(pixels) }
-                }
-                showPixelEditor = false
-            },
+
+    if (openPublicPost != null) {
+        PostDetailDialog(
+            postId = openPublicPost!!,
+            viewModel = viewModel,
+            onDismiss = { openPublicPost = null },
+            onOpenAuthor = { openPublicPost = null },
         )
     }
 
     if (showChance) {
         SwemoryCenterCard(
             onDismiss = { showChance = false },
-            title = "Шанс особого",
+            title = tr("Шанс особого", "Special chance", "特別の確率"),
             subtitle = "Как выпадает редкое воспоминание",
         ) {
             KeyValueRow("Сейчас", SpecialChance.formatPercent(stats.total))
@@ -694,33 +571,28 @@ fun ProfileScreen(
         }
     }
 
-    if (statDetail != null) {
-        SwemoryCenterCard(
-            onDismiss = { statDetail = null },
-            title = statDetail!!.title,
-            subtitle = "${statDetail!!.items.sumOf { it.count }} фото",
-        ) {
-            if (statDetail!!.items.isEmpty()) {
-                Text("Пока нет данных", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
-            } else {
-                statDetail!!.items.forEach { item ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(item.label, color = palette.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Box(
-                            Modifier.weight(1.1f).height(5.dp).clip(CircleShape).background(palette.surfaceHigh),
-                        ) {
-                            Box(Modifier.fillMaxWidth(item.percent / 100f).height(5.dp).clip(CircleShape).background(palette.accent))
-                        }
-                        Spacer(Modifier.size(8.dp))
-                        Text("${item.percent}%", color = palette.accent, fontSize = 11.sp)
-                        Spacer(Modifier.size(6.dp))
-                        Text("${item.count}", color = palette.muted, fontSize = 10.sp)
-                    }
-                }
+}
+
+@Composable
+private fun ProfileActionCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalSwemory.current
+    SwemoryCard(modifier = modifier.then(Modifier.clickable(onClick = onClick))) {
+        Column(Modifier.padding(14.dp)) {
+            Box(
+                Modifier.size(34.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(17.dp))
             }
+            Spacer(Modifier.height(10.dp))
+            Text(title, color = palette.text, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, color = palette.muted, fontSize = 10.sp, maxLines = 2)
         }
     }
 }
@@ -729,6 +601,7 @@ fun ProfileScreen(
 private fun HeaderBanner(
     profile: UserProfile,
     memories: List<MemoryEntity>,
+    remoteHeader: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -737,6 +610,7 @@ private fun HeaderBanner(
         HeaderPhoto(
             profile = profile,
             memories = memories,
+            remoteHeader = remoteHeader,
             modifier = Modifier.fillMaxSize(),
         )
         Box(
@@ -764,7 +638,7 @@ private fun HeaderBanner(
             )
             Spacer(Modifier.size(5.dp))
             Text(
-                "Шапка",
+                tr("Шапка", "Header", "ヘッダー"),
                 color = Color.White,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -777,6 +651,7 @@ private fun HeaderBanner(
 private fun HeaderPhoto(
     profile: UserProfile,
     memories: List<MemoryEntity>,
+    remoteHeader: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val photoPath = remember(profile.headerPhotoId, memories) {
@@ -785,6 +660,13 @@ private fun HeaderPhoto(
     if (photoPath != null) {
         AsyncImage(
             model = File(photoPath),
+            contentDescription = "Шапка профиля",
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    } else if (!remoteHeader.isNullOrBlank()) {
+        AsyncImage(
+            model = remoteHeader,
             contentDescription = "Шапка профиля",
             contentScale = ContentScale.Crop,
             modifier = modifier,
@@ -885,6 +767,7 @@ private fun ShareProfileDialog(
     profile: UserProfile,
     stats: MemoryStats,
     memories: List<MemoryEntity>,
+    remoteHeader: String? = null,
     sharing: Boolean,
     onDismiss: () -> Unit,
     onShare: () -> Unit,
@@ -906,6 +789,7 @@ private fun ShareProfileDialog(
                     HeaderPhoto(
                         profile = profile,
                         memories = memories,
+                        remoteHeader = remoteHeader,
                         modifier = Modifier.fillMaxSize(),
                     )
                     Box(
@@ -924,7 +808,7 @@ private fun ShareProfileDialog(
                         AvatarImage(profile = profile, memories = memories, size = 68)
                     }
                     Text(
-                        profile.name.ifBlank { "Без имени" },
+                        profile.name.ifBlank { tr("Без имени", "No name", "名前なし") },
                         color = palette.text,
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.offset(y = (-20).dp),
@@ -936,16 +820,16 @@ private fun ShareProfileDialog(
                         modifier = Modifier.offset(y = (-20).dp),
                     )
                     Row(Modifier.fillMaxWidth().offset(y = (-12).dp)) {
-                        ProfileMetric(stats.total.toString(), "воспоминаний", Modifier.weight(1f))
-                        ProfileMetric(stats.special.toString(), "особых", Modifier.weight(1f))
-                        ProfileMetric(formatShortDay(profile.firstLaunch), "первый день", Modifier.weight(1f))
+                        ProfileMetric(stats.total.toString(), tr("воспоминаний", "memories", "思い出"), Modifier.weight(1f))
+                        ProfileMetric(stats.special.toString(), tr("особых", "special", "特別"), Modifier.weight(1f))
+                        ProfileMetric(formatShortDay(profile.firstLaunch), tr("первый день", "first day", "最初の日"), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         VibeDot(stats.topVibe?.vibeId ?: 0, 15)
                         Spacer(Modifier.size(6.dp))
                         Text(
-                            "чаще всего: ${stats.topVibe?.let { Vibes.byId(it.vibeId).title } ?: "пока нет"}",
+                            "чаще всего: ${stats.topVibe?.let { vibeName(it.vibeId) } ?: "пока нет"}",
                             color = palette.muted,
                             style = MaterialTheme.typography.labelSmall,
                         )
@@ -1010,5 +894,3 @@ private fun renderProfileCard(
     avatar?.recycle()
     return result
 }
-
-private data class StatDetail(val title: String, val items: List<TopStat>)
