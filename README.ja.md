@@ -4,7 +4,11 @@
 
 </div>
 
-![Swemory - 雰囲気のある思い出](docs/hero.png)
+<p align="center">
+  <a href="https://github.com/toolcute/Swemory">
+    <img src="docs/icon.png" width="104" alt="Swemory">
+  </a>
+</p>
 
 # Swemory
 
@@ -14,6 +18,7 @@ Swemory は日常の一瞬を、雰囲気のある小さな正方形の思い出
 
 ## Swemory の特徴
 
+- **写真がメッセージのように届く。** 思い出はメッセンジャーの写真メッセージのように、小さな正方形でフィードに並びます。
 - **完璧な写真より、思い出。** 一枚ごとにやさしいフィルムの質感と、暖かい・やさしい・静か・夢のような10種類の雰囲気がつきます。
 - **まずはプライベート。** Pantry は端末の中に保存されます。Memory List に公開する写真は自分で選べます。
 - **静かなソーシャルネットワーク。** みんなのフィード、ハート、コメント、投稿の翻訳、通報が使えます。
@@ -29,7 +34,7 @@ Swemory は日常の一瞬を、雰囲気のある小さな正方形の思い出
 
 ## ダウンロード
 
-最新の APK は [Releases](https://github.com/toolcute/Swemory/releases/latest) からどうぞ。
+最新の APK は [Releases](https://github.com/toolcute/Swemory/releases/latest) または [Google Drive フォルダ](https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link) からどうぞ。
 
 Android 8.0 以上が必要です。
 
@@ -40,10 +45,10 @@ Android 8.0 以上が必要です。
 - 広告も、終わりのないアルゴリズムのフィードもありません。
 - 小さな写真への愛情を込めて作られたオープンソースアプリです。
 
-## 使用技術
+<p align="center">by <a href="https://github.com/toolcute">CuteTool</a></p>
 
-Kotlin、Jetpack Compose、そしてたくさんの暖かい色。
-
----
-
-by [CuteTool](https://github.com/toolcute)
+<p align="center">
+  <a href="https://github.com/toolcute/Swemory"><img src="docs/btn-github.png" width="210" alt="GitHub"></a>
+  <a href="https://github.com/toolcute/Swemory/releases/latest"><img src="docs/btn-latest.png" width="210" alt="最新版"></a>
+  <a href="https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link"><img src="docs/btn-drive.png" width="210" alt="Google Drive"></a>
+</p>

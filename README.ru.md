@@ -4,7 +4,11 @@
 
 </div>
 
-![Swemory - воспоминания с вайбом](docs/hero.png)
+<p align="center">
+  <a href="https://github.com/toolcute/Swemory">
+    <img src="docs/icon.png" width="104" alt="Swemory">
+  </a>
+</p>
 
 # Swemory
 
@@ -14,6 +18,7 @@ Swemory превращает обычные моменты в крошечные
 
 ## Чем Swemory отличается
 
+- **Фотографии приходят как сообщения.** Воспоминание появляется в ленте маленьким квадратом, как фото-сообщение в мессенджере.
 - **Воспоминание, а не идеальная фотография.** Каждый кадр получает мягкий плёночный вид и один из десяти вайбов - тёплый, нежный, спокойный, мечтательный и другие.
 - **Личное - по умолчанию.** Pantry хранится на вашем устройстве. Только вы решаете, что опубликовать в Memory List.
 - **Тихая социальная сеть.** Общая лента, сердечки, комментарии, перевод постов и жалобы на то, чего быть не должно.
@@ -29,7 +34,7 @@ Swemory превращает обычные моменты в крошечные
 
 ## Скачать
 
-Свежий APK - в разделе [Releases](https://github.com/toolcute/Swemory/releases/latest).
+Свежий APK - в разделе [Releases](https://github.com/toolcute/Swemory/releases/latest) или в [папке Google Drive](https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link).
 
 Нужен Android 8.0 или новее.
 
@@ -40,10 +45,10 @@ Swemory превращает обычные моменты в крошечные
 - Никакой рекламы и бесконечной алгоритмической ленты - только воспоминания людей.
 - Приложение с открытым исходным кодом, сделанное с любовью к маленьким кадрам.
 
-## Сделано с помощью
+<p align="center">от <a href="https://github.com/toolcute">CuteTool</a></p>
 
-Kotlin, Jetpack Compose и большого количества тёплых цветов.
-
----
-
-от [CuteTool](https://github.com/toolcute)
+<p align="center">
+  <a href="https://github.com/toolcute/Swemory"><img src="docs/btn-github.png" width="210" alt="GitHub"></a>
+  <a href="https://github.com/toolcute/Swemory/releases/latest"><img src="docs/btn-latest.png" width="210" alt="Последняя версия"></a>
+  <a href="https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link"><img src="docs/btn-drive.png" width="210" alt="Google Drive"></a>
+</p>

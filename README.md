@@ -4,7 +4,11 @@
 
 </div>
 
-![Swemory - memories with a vibe](docs/hero.png)
+<p align="center">
+  <a href="https://github.com/toolcute/Swemory">
+    <img src="docs/icon.png" width="104" alt="Swemory">
+  </a>
+</p>
 
 # Swemory
 
@@ -14,6 +18,7 @@ Swemory turns everyday moments into tiny square memories with a mood, keeps the 
 
 ## Why people like Swemory
 
+- **Photos arrive like messages.** A memory shows up in the feed as a small square, like a photo message in a messenger.
 - **A memory, not a perfect photo.** Every shot gets a gentle film look and one of ten vibes - warm, tender, calm, dreamy and more.
 - **Private by default.** Your Pantry stays on your device. You decide what goes to the public Memory List.
 - **A quiet social network.** Browse a shared feed, leave a heart or a broken heart, comment, translate posts and report what should not be there.
@@ -29,7 +34,7 @@ Swemory turns everyday moments into tiny square memories with a mood, keeps the 
 
 ## Download
 
-Get the latest APK from [Releases](https://github.com/toolcute/Swemory/releases/latest).
+Get the latest APK from [Releases](https://github.com/toolcute/Swemory/releases/latest) or the [Google Drive folder](https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link).
 
 Requires Android 8.0 or newer.
 
@@ -40,10 +45,10 @@ Requires Android 8.0 or newer.
 - No ads and no endless algorithmic feed - just memories from people.
 - The app is open source and made with care for small frames.
 
-## Made with
+<p align="center">by <a href="https://github.com/toolcute">CuteTool</a></p>
 
-Kotlin, Jetpack Compose and a lot of warm colours.
-
----
-
-by [CuteTool](https://github.com/toolcute)
+<p align="center">
+  <a href="https://github.com/toolcute/Swemory"><img src="docs/btn-github.png" width="210" alt="GitHub"></a>
+  <a href="https://github.com/toolcute/Swemory/releases/latest"><img src="docs/btn-latest.png" width="210" alt="Latest version"></a>
+  <a href="https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link"><img src="docs/btn-drive.png" width="210" alt="Google Drive"></a>
+</p>
