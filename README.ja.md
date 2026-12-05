@@ -47,8 +47,9 @@ Android 8.0 以上が必要です。
 
 <p align="center">by <a href="https://github.com/toolcute">CuteTool</a></p>
 
+##
+
 <p align="center">
-  <a href="https://github.com/toolcute/Swemory"><img src="docs/btn-github.png" width="210" alt="GitHub"></a>
-  <a href="https://github.com/toolcute/Swemory/releases/latest"><img src="docs/btn-latest.png" width="210" alt="最新版"></a>
+  <a href="https://github.com/toolcute/Swemory/releases/latest"><img src="docs/btn-github.png" width="210" alt="GitHub"></a>
   <a href="https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link"><img src="docs/btn-drive.png" width="210" alt="Google Drive"></a>
 </p>
