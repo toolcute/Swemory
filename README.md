@@ -18,7 +18,7 @@ Swemory turns everyday moments into tiny square memories with a mood, keeps the 
 
 ## Why people like Swemory
 
-- **Photos arrive like messages.** A memory shows up in the feed as a small square, like a photo message in a messenger.
+- **As light as a message.** One Swemory memory weighs about 15 KB on average - roughly the size of a photo message in a messenger.
 - **A memory, not a perfect photo.** Every shot gets a gentle film look and one of ten vibes - warm, tender, calm, dreamy and more.
 - **Private by default.** Your Pantry stays on your device. You decide what goes to the public Memory List.
 - **A quiet social network.** Browse a shared feed, leave a heart or a broken heart, comment, translate posts and report what should not be there.
