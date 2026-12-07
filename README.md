@@ -28,10 +28,6 @@ Swemory turns everyday moments into tiny square memories with a mood, keeps the 
 - **Your language.** Swemory speaks Russian, English and Japanese.
 - **Three moods.** Choose Swemory, Monet or Green. Monet follows your phone's colours and always stays dark.
 
-## Screenshots
-
-![Memory List, My Kikimora and the map](docs/screens.png)
-
 ## Download
 
 Get the latest APK from [Releases](https://github.com/toolcute/Swemory/releases/latest) or the [Google Drive folder](https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link).
