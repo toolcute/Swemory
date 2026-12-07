@@ -28,10 +28,6 @@ Swemory превращает обычные моменты в крошечные
 - **Ваш язык.** Swemory говорит на русском, английском и японском. покашто.
 - **Настрой под себя!** в Swemory есть настройка шрифта, темы и любимого вайба. Каким вы видете для себя идеальный Swemory?
 
-## Скриншоты
-
-![Memory List, Моя кикимора и карта](docs/screens.png)
-
 ## Скачать
 
 Свежий APK - в разделе [Releases](https://github.com/toolcute/Swemory/releases/latest) или в [папке Google Дисковод](https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link).
