@@ -68,7 +68,12 @@ import com.toolcute.swemory.util.UpdateInfo
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit, onRegister: () -> Unit) {
+fun SettingsScreen(
+    viewModel: MainViewModel,
+    onBack: () -> Unit,
+    onRegister: () -> Unit,
+    onStartTour: () -> Unit,
+) {
     val palette = LocalSwemory.current
     val lang = LocalLang.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -376,6 +381,26 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit, onRegister: () 
         }
 
         Spacer(Modifier.height(22.dp))
+        SectionTitle(tr("Экскурсия", "Tour", "ツアー"))
+        Spacer(Modifier.height(8.dp))
+        SwemoryCard(modifier = Modifier.clickable(onClick = onStartTour)) {
+            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(SwemoryIcons.Person, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.size(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Расскажи о функциях Swemory", "Tell me about Swemory", "Swemoryの機能を教えて"), color = palette.text, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Короткая экскурсия по всем вкладкам", "A short tour of every tab", "すべてのタブを短く案内"), color = palette.muted, fontSize = 10.sp)
+                }
+                Text("→", color = palette.accent, fontSize = 18.sp)
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
         SectionTitle(tr("О приложении", "About", "アプリについて"))
         Spacer(Modifier.height(10.dp))
         SwemoryCard {
@@ -396,7 +421,7 @@ fun SettingsScreen(viewModel: MainViewModel, onBack: () -> Unit, onRegister: () 
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    tr("Удалить можно 5 воспоминаний в неделю. Особые воспоминания не удаляются.", "You can delete 5 memories per week. Special memories cannot be deleted.", "週に5つの思い出を削除できます。特別な思い出は削除できません。"),
+                    tr("Удалить можно 5 воспоминаний в неделю.", "You can delete 5 memories per week.", "週に5つの思い出を削除できます。"),
                     color = palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )

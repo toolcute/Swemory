@@ -135,7 +135,7 @@ fun UpdatePrompt(
                             )
                             AccentButton(
                                 text = tr("Скачать", "Download", "ダウンロード"),
-                                modifier = Modifier.width(132.dp),
+                                modifier = Modifier.width(156.dp),
                                 icon = SwemoryIcons.Refresh,
                                 onClick = onUpdate,
                             )

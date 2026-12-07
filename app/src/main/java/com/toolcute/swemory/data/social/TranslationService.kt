@@ -35,7 +35,7 @@ class TranslationService {
         val url = "https://api.mymemory.translated.net/get?q=$encoded&langpair=$source%7C$target"
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "Swemory/1.5 (Android)")
+            .header("User-Agent", "Swemory/1.6 (Android)")
             .get()
             .build()
         runCatching {

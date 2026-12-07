@@ -1,6 +1,8 @@
 package com.toolcute.swemory.data.social
 
+import com.toolcute.swemory.data.BoardItem
 import com.toolcute.swemory.data.Prefs
+import com.toolcute.swemory.data.ProgressStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -124,6 +126,12 @@ class SocialRepository(private val prefs: Prefs) {
         val result = api.postJson("/api/posts/${encode(postId)}/comments", JSONObject().put("text", text))
         result.json.optJSONObject("comment")?.toSocialComment(result.base)
             ?: throw SocialException("bad_response", 0)
+    }
+
+    suspend fun updateBoard(items: List<BoardItem>) = withContext(Dispatchers.IO) {
+        val arr = JSONArray(ProgressStore.boardToJson(items))
+        api.postJson("/api/me/board", JSONObject().put("board", arr))
+        Unit
     }
 
     suspend fun deleteComment(id: String) = withContext(Dispatchers.IO) {

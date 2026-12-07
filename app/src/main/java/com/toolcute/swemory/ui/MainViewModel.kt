@@ -7,11 +7,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.toolcute.swemory.SwemoryApp
 import com.toolcute.swemory.data.AppSettings
-import com.toolcute.swemory.data.HopeMilestones
-import com.toolcute.swemory.data.HopeResult
-import com.toolcute.swemory.data.HopeState
 import com.toolcute.swemory.data.MemoryEntity
-import com.toolcute.swemory.data.SpecialChance
+import com.toolcute.swemory.data.Trinkets
+import com.toolcute.swemory.data.TrinketState
+import com.toolcute.swemory.data.ProgressState
+import com.toolcute.swemory.data.TaskState
 import com.toolcute.swemory.data.UserProfile
 import com.toolcute.swemory.data.social.AdminOverview
 import com.toolcute.swemory.data.social.AdminReport
@@ -54,8 +54,6 @@ data class VibeStat(val vibeId: Int, val count: Int, val percent: Int)
 
 data class MemoryStats(
     val total: Int = 0,
-    val special: Int = 0,
-    val specialPercent: Int = 0,
     val topWeekday: TopStat? = null,
     val topHour: TopStat? = null,
     val topCity: TopStat? = null,
@@ -87,7 +85,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val settings: StateFlow<AppSettings> = prefs.settings
     val profile: StateFlow<UserProfile> = prefs.profile
-    val hope: StateFlow<HopeState> = prefs.hope
+    val progress: StateFlow<ProgressState> = prefs.progress
+    val trinkets: StateFlow<TrinketState> = prefs.trinkets
+    val tasks: StateFlow<TaskState> = prefs.tasks
     val deletion: StateFlow<com.toolcute.swemory.data.DeletionState> = prefs.deletion
     val account = prefs.account
     val social: SocialRepository = container.social
@@ -133,6 +133,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLanguage(code: String) = prefs.setLanguage(code)
 
     fun canAddAccount(): Boolean = prefs.canAddAccount()
+
+    data class PullResult(
+        val trinketId: Int? = null,
+        val noCoins: Boolean = false,
+        val noItems: Boolean = false,
+    )
+
+    fun pullTrinket(bannerId: String): PullResult {
+        if (!prefs.spendCoinsCents(10_000L)) return PullResult(noCoins = true)
+        val owned = prefs.trinkets.value.owned
+        val id = Trinkets.pull(bannerId, owned, kotlin.random.Random.Default)
+        if (id == null) {
+            prefs.addCoinsCents(10_000L)
+            return PullResult(noItems = true)
+        }
+        prefs.grantTrinket(id)
+        return PullResult(trinketId = id)
+    }
+
+    fun claimTask(id: String): com.toolcute.swemory.data.Prefs.ClaimResult =
+        prefs.claimTask(id)
+
+    fun placeOnBoard(id: Int, x: Float, y: Float) {
+        if (prefs.placeOnBoard(id, x, y)) syncBoard()
+    }
+
+    fun moveBoardItem(id: Int, x: Float, y: Float) {
+        prefs.moveBoardItem(id, x, y)
+    }
+
+    fun finishBoardDrag(id: Int, x: Float, y: Float) {
+        prefs.moveBoardItem(id, x, y)
+        syncBoard()
+    }
+
+    fun removeBoardItem(id: Int) {
+        prefs.removeBoardItem(id)
+        syncBoard()
+    }
+
+    fun renameTrinket(id: Int, name: String) {
+        prefs.renameTrinket(id, name)
+        syncBoard()
+    }
+
+    fun onFriendCommentSeen() {
+        prefs.onFriendCommentSeen()
+    }
+
+    private fun syncBoard() {
+        if (!prefs.account.value.isRegistered) return
+        viewModelScope.launch {
+            runCatching { social.updateBoard(prefs.trinkets.value.board) }
+        }
+    }
 
     fun switchAccount(index: Int) {
         if (prefs.switchAccount(index)) {
@@ -209,8 +264,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val markedFile = File(container.filesDir, "memories/sw_${stamp}_w.jpg")
         val size = VibeProcessor.saveJpeg(processed, file)
         VibeProcessor.saveJpeg(marked, markedFile)
-        val rotate = Random()
-        val special = if (rotate.nextDouble() < SpecialChance.forNextPhoto(totalBefore)) 1 else 0
         val entity = MemoryEntity(
             filePath = file.absolutePath,
             watermarkedPath = markedFile.absolutePath,
@@ -219,10 +272,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             lon = location?.longitude,
             vibeId = vibeId,
             hintVibeId = hintVibeId,
-            specialMarks = special,
             sizeBytes = size,
         )
         val id = repository.add(entity)
+        prefs.onMemoryCaptured(totalBefore == 0)
         processed.recycle()
         marked.recycle()
         val saved = entity.copy(id = id)
@@ -237,17 +290,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         saved
     }
 
-    suspend fun assignHope(id: Long): HopeResult = repository.assignHope(id)
-
-    suspend fun exchangeTwo(first: Long, second: Long): HopeResult =
-        repository.exchangeTwoForHope(first, second)
-
     suspend fun delete(memory: MemoryEntity): com.toolcute.swemory.data.DeleteResult =
         repository.delete(memory)
-
-    fun awardMilestones(count: Int) {
-        prefs.claimMilestones(count)
-    }
 
     // ---------------------------------------------------------------------
     // Social / Memory List
@@ -425,6 +469,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _remainingToday.value = remaining
         _feed.value = listOf(post) + _feed.value.filter { it.id != post.id }
         _myPublicPosts.value = listOf(post) + _myPublicPosts.value.filter { it.id != post.id }
+        prefs.onPostPublished(memory.vibeId, mode != "hidden", description)
         post
     }
 
@@ -444,7 +489,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun socialPostDetail(id: String) = withContext(Dispatchers.IO) { social.postDetail(id) }
 
     suspend fun socialPublicProfile(id: String): PublicProfile =
-        withContext(Dispatchers.IO) { social.publicProfile(id) }
+        withContext(Dispatchers.IO) {
+            val profile = social.publicProfile(id)
+            if (profile.user.board.isEmpty()) {
+                val localBoard = prefs.boardForUserId(profile.user.id)
+                if (localBoard.isNotEmpty()) profile.copy(user = profile.user.copy(board = localBoard)) else profile
+            } else {
+                profile
+            }
+        }
 
     suspend fun socialComment(postId: String, text: String): SocialComment =
         withContext(Dispatchers.IO) {
@@ -452,6 +505,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _feed.value = _feed.value.map {
                 if (it.id == postId) it.copy(comments = it.comments + 1) else it
             }
+            prefs.onCommentWritten(text)
             comment
         }
 
@@ -471,6 +525,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _feed.value = _feed.value.map {
                 if (it.id == postId) it.copy(reactions = result.first, myReaction = result.second) else it
             }
+            if (result.second != null) prefs.onReactionGiven()
             result
         }
 
@@ -605,7 +660,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return MemoryStats()
         }
         val total = memories.size
-        val special = memories.count { it.specialMarks > 0 }
         val locale = Locale("ru")
 
         val weekdayCounts = memories.groupingBy {
@@ -663,8 +717,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         return MemoryStats(
             total = total,
-            special = special,
-            specialPercent = percent(special, total),
             topWeekday = topWeekday,
             topHour = topHour,
             topCity = topCity,
@@ -685,7 +737,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun nextMilestone(count: Int) = HopeMilestones.nextAfter(count)
 
     private fun percent(value: Int, total: Int): Int =
         if (total <= 0) 0 else (value.toDouble() / total * 100.0).roundToInt()

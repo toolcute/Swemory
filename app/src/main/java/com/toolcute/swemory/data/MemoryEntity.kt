@@ -21,6 +21,4 @@ data class MemoryEntity(
     val width: Int = 320,
     val height: Int = 320,
     @ColumnInfo(defaultValue = "cute") val ownerKey: String = "cute",
-) {
-    val isSpecial: Boolean get() = specialMarks > 0
-}
+)

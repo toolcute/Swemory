@@ -42,9 +42,5 @@ class SwemoryApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        // Credit milestones that may have been reached before a crash or update.
-        scope.launch {
-            container.prefs.claimMilestones(container.database.memoryDao().count(container.prefs.activeSpaceKey))
-        }
     }
 }

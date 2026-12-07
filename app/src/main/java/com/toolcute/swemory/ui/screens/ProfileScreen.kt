@@ -58,8 +58,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.toolcute.swemory.R
-import com.toolcute.swemory.data.HopeMilestones
-import com.toolcute.swemory.data.SpecialChance
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.UserProfile
 import com.toolcute.swemory.data.social.SocialUser
@@ -76,8 +74,11 @@ import com.toolcute.swemory.ui.components.GlassPill
 import com.toolcute.swemory.ui.components.IconCircleButton
 import com.toolcute.swemory.ui.components.KeyValueRow
 import com.toolcute.swemory.ui.components.PhotoChooserDialog
-import com.toolcute.swemory.ui.components.PersonaDialog
+import com.toolcute.swemory.ui.components.MyTrinketsDialog
 import com.toolcute.swemory.ui.components.PostDetailDialog
+import com.toolcute.swemory.ui.components.ShopDialog
+import com.toolcute.swemory.ui.components.TrinketBoard
+import com.toolcute.swemory.ui.components.TrinketInfoDialog
 import com.toolcute.swemory.ui.components.RoleBadge
 import com.toolcute.swemory.ui.components.SocialAvatar
 import com.toolcute.swemory.ui.components.SectionTitle
@@ -107,13 +108,13 @@ fun ProfileScreen(
     onOpenStats: () -> Unit,
     onOpenModeration: () -> Unit,
     onRegister: () -> Unit,
-    onStartTour: () -> Unit,
 ) {
     val palette = LocalSwemory.current
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val hope by viewModel.hope.collectAsStateWithLifecycle()
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val trinkets by viewModel.trinkets.collectAsStateWithLifecycle()
     val deletion by viewModel.deletion.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
     val myPublicPosts by viewModel.myPublicPosts.collectAsStateWithLifecycle()
@@ -129,8 +130,9 @@ fun ProfileScreen(
     var showPhotoPicker by remember { mutableStateOf(false) }
     var showHeaderMenu by remember { mutableStateOf(false) }
     var showHeaderPicker by remember { mutableStateOf(false) }
-    var showChance by remember { mutableStateOf(false) }
-    var showCards by remember { mutableStateOf(false) }
+    var showTrinkets by remember { mutableStateOf(false) }
+    var showShop by remember { mutableStateOf(false) }
+    var boardInfo by remember { mutableStateOf<Int?>(null) }
     var openPublicPost by remember { mutableStateOf<String?>(null) }
     val socialUser = remember(account, profile) {
         SocialUser(
@@ -249,19 +251,44 @@ fun ProfileScreen(
                 HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     ProfileMetric(stats.total.toString(), tr("воспоминаний", "memories", "思い出"), Modifier.weight(1f))
-                    ProfileMetric(stats.special.toString(), tr("особых", "special", "特別"), Modifier.weight(1f))
+                    ProfileMetric(progress.level.toString(), tr("уровень", "level", "レベル"), Modifier.weight(1f))
                     ProfileMetric(formatShortDay(profile.firstLaunch), tr("первый день", "first day", "最初の日"), Modifier.weight(1f))
                 }
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(SwemoryIcons.Experience, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.size(5.dp))
+                    Text("${progress.experience} XP", color = palette.accent, style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.weight(1f))
+                    Text(com.toolcute.swemory.ui.i18n.coinText(progress.coinsCents), color = palette.accent, style = MaterialTheme.typography.labelLarge)
+                }
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(palette.surfaceHigh)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(com.toolcute.swemory.data.Levels.levelProgress(progress.experience))
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
                 Spacer(Modifier.height(16.dp))
                 AccentButton(
-                    text = tr("Моя кикимора!!!", "My kikimora!!!", "私のキキーモラ!!!"),
+                    text = tr("Мои безделушки!!", "My trinkets!!", "私のトリンケット!!"),
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { showCards = true },
+                    onClick = { showTrinkets = true },
                 )
                 Spacer(Modifier.height(14.dp))
             }
         }
+
+        Spacer(Modifier.height(14.dp))
+        TrinketBoard(
+            items = trinkets.board,
+            showShop = false,
+            onTap = { boardInfo = it },
+            emptyText = tr("Здесь появятся твои безделушки", "Your trinkets will live here", "ここにトリンケットが並びます"),
+        )
 
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -273,10 +300,10 @@ fun ProfileScreen(
                 modifier = Modifier.weight(1f),
             )
             ProfileActionCard(
-                title = tr("Шанс особого", "Special chance", "特別の確率"),
-                subtitle = SpecialChance.formatPercent(stats.total),
-                icon = SwemoryIcons.Sparkle,
-                onClick = { showChance = true },
+                title = tr("Магазин", "Shop", "ショップ"),
+                subtitle = tr("Безделушки и крутки", "Trinkets and pulls", "トリンケットとガチャ"),
+                icon = SwemoryIcons.Store,
+                onClick = { showShop = true },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -378,13 +405,26 @@ fun ProfileScreen(
         )
     }
 
-    if (showCards) {
-        PersonaDialog(
-            user = socialUser,
-            stats = stats,
-            initialVibeId = memories.firstOrNull()?.vibeId ?: settings.favouriteVibeId,
-            onDismiss = { showCards = false },
-            onStartTour = onStartTour,
+    if (showTrinkets) {
+        MyTrinketsDialog(
+            viewModel = viewModel,
+            onDismiss = { showTrinkets = false },
+            onOpenShop = { showTrinkets = false; showShop = true },
+        )
+    }
+
+    if (showShop) {
+        ShopDialog(viewModel = viewModel, onDismiss = { showShop = false })
+    }
+
+    boardInfo?.let { id ->
+        TrinketInfoDialog(
+            id = id,
+            owned = trinkets.owned,
+            obtainedAt = trinkets.obtainedAt,
+            customName = trinkets.customNames[id].orEmpty(),
+            canEdit = false,
+            onDismiss = { boardInfo = null },
         )
     }
 
@@ -392,6 +432,7 @@ fun ProfileScreen(
         ShareProfileDialog(
             profile = profile,
             stats = stats,
+            level = progress.level,
             memories = memories,
             remoteHeader = account.headerUrl,
             sharing = sharing,
@@ -400,7 +441,7 @@ fun ProfileScreen(
                 scope.launch {
                     sharing = true
                     val bitmap = withContext(Dispatchers.Default) {
-                        renderProfileCard(context, profile, stats, memories, palette)
+                        renderProfileCard(context, profile, stats, memories, palette, progress.level)
                     }
                     ShareHelper.shareProfileCard(context, bitmap, profile.idWord)
                     bitmap.recycle()
@@ -551,25 +592,6 @@ fun ProfileScreen(
         )
     }
 
-    if (showChance) {
-        SwemoryCenterCard(
-            onDismiss = { showChance = false },
-            title = tr("Шанс особого", "Special chance", "特別の確率"),
-            subtitle = "Как выпадает редкое воспоминание",
-        ) {
-            KeyValueRow("Сейчас", SpecialChance.formatPercent(stats.total))
-            KeyValueRow("База", "0,1%")
-            KeyValueRow("После 100 фото", "+0,025% за каждый кадр")
-            KeyValueRow("Всего фото", stats.total.toString())
-            KeyValueRow("Потолок", "10%")
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Шанс считается для следующего кадра. После 100 фото он растёт линейно и останавливается на 10%. Индикатор в камере честно показывает вайб будущего снимка.",
-                color = palette.muted,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
 
 }
 
@@ -766,6 +788,7 @@ private fun AvatarOption(
 private fun ShareProfileDialog(
     profile: UserProfile,
     stats: MemoryStats,
+    level: Int,
     memories: List<MemoryEntity>,
     remoteHeader: String? = null,
     sharing: Boolean,
@@ -821,7 +844,7 @@ private fun ShareProfileDialog(
                     )
                     Row(Modifier.fillMaxWidth().offset(y = (-12).dp)) {
                         ProfileMetric(stats.total.toString(), tr("воспоминаний", "memories", "思い出"), Modifier.weight(1f))
-                        ProfileMetric(stats.special.toString(), tr("особых", "special", "特別"), Modifier.weight(1f))
+                        ProfileMetric(level.toString(), tr("уровень", "level", "レベル"), Modifier.weight(1f))
                         ProfileMetric(formatShortDay(profile.firstLaunch), tr("первый день", "first day", "最初の日"), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(4.dp))
@@ -856,6 +879,7 @@ private fun renderProfileCard(
     stats: MemoryStats,
     memories: List<MemoryEntity>,
     palette: com.toolcute.swemory.ui.theme.SwemoryPalette,
+    level: Int,
 ): Bitmap {
     val avatar: Bitmap? = when {
         profile.avatarPhotoId != null -> {
@@ -884,7 +908,7 @@ private fun renderProfileCard(
         context = context,
         profile = profile,
         memories = stats.total,
-        special = stats.special,
+        level = level,
         topVibe = stats.topVibe?.let { Vibes.byId(it.vibeId).title } ?: "пока нет",
         palette = cardPalette,
         avatar = avatar,

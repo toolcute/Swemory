@@ -1,5 +1,12 @@
 package com.toolcute.swemory.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,7 +104,7 @@ fun RoleBadge(user: SocialUser, size: Dp = 15.dp) {
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(expanded) {
         if (expanded) {
-            delay(if (user.isStar) 5000 else 2200)
+            delay(if (user.isStar) 5000 else 3000)
             expanded = false
         }
     }
@@ -107,80 +114,59 @@ fun RoleBadge(user: SocialUser, size: Dp = 15.dp) {
         "star" -> tr("Со звёздочкой!", "With a star!", "スター付き！")
         else -> tr("Проверен", "Verified", "認証済み")
     }
-    Box {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(
-                    when {
-                        user.isAdmin -> palette.accent
-                        else -> palette.accentSoft
-                    },
-                )
-                .border(
-                    width = if (user.isStar) 0.8.dp else 0.dp,
-                    color = if (user.isStar) palette.accent.copy(alpha = 0.55f) else Color.Transparent,
-                    shape = CircleShape,
-                )
-                .clickable { expanded = true },
-            contentAlignment = Alignment.Center,
-        ) {
+    val background = when {
+        user.isAdmin -> palette.accent
+        user.isStar -> palette.surfaceHigh
+        else -> palette.accentSoft
+    }
+    val foreground = if (user.isAdmin) palette.onAccent else palette.text
+    val iconSize by animateDpAsState(
+        targetValue = if (expanded) size * 1.22f else size,
+        label = "roleIcon",
+    )
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(background)
+            .border(
+                1.dp,
+                if (user.isStar) palette.accent.copy(alpha = 0.28f) else Color.Transparent,
+                CircleShape,
+            )
+            .clickable { expanded = !expanded }
+            .animateContentSize()
+            .padding(
+                horizontal = if (expanded) 7.dp else 2.dp,
+                vertical = if (expanded) 3.dp else 1.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
             if (user.isStar) {
-                SoftStar(
-                    color = palette.text,
-                    modifier = Modifier.size(size * 0.66f),
-                )
+                SoftStar(color = palette.accent, modifier = Modifier.size(iconSize * 0.68f))
             } else {
                 Icon(
                     SwemoryIcons.Check,
                     contentDescription = roleText,
-                    tint = if (user.isAdmin) palette.onAccent else palette.text,
-                    modifier = Modifier.size(size * 0.62f),
+                    tint = foreground,
+                    modifier = Modifier.size(iconSize * 0.62f),
                 )
             }
         }
-        if (expanded) {
-            Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, if (user.isStar) -72 else -46)) {
-                if (user.isStar) {
-                    Column(
-                        Modifier
-                            .widthIn(max = 210.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(palette.surfaceHigh)
-                            .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SoftStar(color = palette.accent, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(roleText, color = palette.text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            tr(
-                                "Особый статус Swemory: 13 публикаций в день и 10 удалений в неделю.",
-                                "A special Swemory status: 13 posts a day and 10 deletions a week.",
-                                "Swemoryの特別ステータス：1日13投稿、週10削除。",
-                            ),
-                            color = palette.muted,
-                            fontSize = 9.sp,
-                            lineHeight = 12.sp,
-                        )
-                    }
-                } else {
-                    Text(
-                        roleText,
-                        color = palette.text,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(palette.surfaceHigh)
-                            .border(1.dp, palette.border, CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandHorizontally() + fadeIn(),
+            exit = shrinkHorizontally() + fadeOut(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    roleText,
+                    color = foreground,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -438,7 +424,15 @@ fun PostDetailDialog(
 
     suspend fun reload() {
         runCatching { viewModel.socialPostDetail(postId) }
-            .onSuccess { detail = it; error = null }
+            .onSuccess {
+                detail = it
+                error = null
+                if (it.post.author.id == account.userId &&
+                    it.comments.any { c -> c.author.id.equals("Friend", true) }
+                ) {
+                    viewModel.onFriendCommentSeen()
+                }
+            }
             .onFailure { error = trFor(uiLang, "Не удалось открыть воспоминание", "Could not open the memory", "思い出を開けませんでした") }
         loading = false
     }
@@ -792,9 +786,9 @@ private fun CommentComposer(
     val navBottom = WindowInsets.navigationBars.getBottom(density)
     val imeBottom = WindowInsets.ime.getBottom(density)
     val bottomPadding = with(density) {
-        maxOf(navBottom, imeBottom, 24.dp.roundToPx()).toDp()
+        maxOf(navBottom, imeBottom, 44.dp.roundToPx()).toDp() + 12.dp
     }
-    Box(
+    Column(
         Modifier
             .fillMaxWidth()
             .background(palette.bg)
@@ -855,7 +849,12 @@ private fun CommentComposer(
 }
 
 @Composable
-private fun CommentRow(comment: SocialComment, translatedText: String?, canDelete: Boolean, onDelete: () -> Unit) {
+private fun CommentRow(
+    comment: SocialComment,
+    translatedText: String?,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+) {
     val palette = LocalSwemory.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
@@ -899,6 +898,7 @@ fun AuthorProfileDialog(
     var loading by remember(userId) { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
+    var boardInfo by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(userId) {
         runCatching { viewModel.socialPublicProfile(userId) }.onSuccess { profile = it }
@@ -945,6 +945,18 @@ fun AuthorProfileDialog(
                 "${profile!!.posts.size} " + trFor(uiLang, "публикаций", "posts", "投稿"),
                 color = palette.muted,
                 style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                trFor(uiLang, "Досочка", "Board", "ボード"),
+                color = palette.text,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(7.dp))
+            TrinketBoard(
+                items = profile!!.user.board,
+                onTap = { boardInfo = it },
+                emptyText = trFor(uiLang, "Пока пусто", "Nothing here yet", "まだ空です"),
             )
             Spacer(Modifier.height(10.dp))
             HorizontalDivider()
@@ -1020,6 +1032,17 @@ fun AuthorProfileDialog(
                 }
             }
         }
+    }
+
+    boardInfo?.let { id ->
+        TrinketInfoDialog(
+            id = id,
+            owned = profile?.user?.board?.map { it.trinketId }?.toSet() ?: emptySet(),
+            obtainedAt = emptyMap(),
+            customName = profile?.user?.board?.firstOrNull { it.trinketId == id }?.customName.orEmpty(),
+            canEdit = false,
+            onDismiss = { boardInfo = null },
+        )
     }
 
     if (message != null) {

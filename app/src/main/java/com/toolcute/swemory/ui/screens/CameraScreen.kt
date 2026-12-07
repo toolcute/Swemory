@@ -131,7 +131,6 @@ fun CameraScreen(
     var hintExpanded by remember { mutableStateOf(false) }
     val hintIconSize by animateDpAsState(if (hintExpanded) 34.dp else 18.dp, label = "hintIcon")
     var savedNote by remember { mutableStateOf<SavedNote?>(null) }
-    var specialMoment by remember { mutableStateOf(false) }
     var permissionAsked by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -217,13 +216,6 @@ fun CameraScreen(
         if (savedNote != null) {
             delay(3_200)
             savedNote = null
-        }
-    }
-
-    LaunchedEffect(specialMoment) {
-        if (specialMoment) {
-            delay(3_000)
-            specialMoment = false
         }
     }
 
@@ -483,10 +475,6 @@ fun CameraScreen(
                                                 size = saved.sizeBytes,
                                             )
                                             processing = false
-                                            if (saved.specialMarks > 0) {
-                                                specialMoment = true
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            }
                                             if (viewModel.consumeHeaderCaptureRequest()) {
                                                 viewModel.setHeaderPhoto(saved.id)
                                                 onHeaderCaptured?.invoke()
@@ -540,41 +528,6 @@ fun CameraScreen(
             )
         }
 
-        AnimatedVisibility(
-            visible = specialMoment,
-            enter = fadeIn() + scaleIn(initialScale = 0.86f),
-            exit = fadeOut(),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(palette.accent.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        SwemoryIcons.Sparkle,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(52.dp),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    GlassPill {
-                        Text(
-                            tr("Особое воспоминание", "Special memory", "特別な思い出"),
-                            color = palette.text,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        tr("Редкий кадр в пантри", "A rare shot in Pantry", "パントリーの珍しい一枚"),
-                        color = palette.muted,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
-        }
     }
 }
 

@@ -165,7 +165,6 @@ fun SwemoryRoot(viewModel: MainViewModel) {
                     onOpenStats = { nav.navigate("stats") },
                     onOpenModeration = { nav.navigate("moderation") },
                     onRegister = { nav.navigate("register") },
-                    onStartTour = { tourStep = 0 },
                 )
             }
             composable(
@@ -180,7 +179,12 @@ fun SwemoryRoot(viewModel: MainViewModel) {
                 )
             }
             composable("settings") {
-                SettingsScreen(viewModel = viewModel, onBack = { nav.popBackStack() }, onRegister = { nav.navigate("register") })
+                SettingsScreen(
+                    viewModel = viewModel,
+                    onBack = { nav.popBackStack() },
+                    onRegister = { nav.navigate("register") },
+                    onStartTour = { tourStep = 0 },
+                )
             }
             composable("stats") {
                 StatsScreen(viewModel = viewModel, onBack = { nav.popBackStack() })

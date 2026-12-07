@@ -1,5 +1,7 @@
 package com.toolcute.swemory.data.social
 
+import com.toolcute.swemory.data.BoardItem
+import com.toolcute.swemory.data.ProgressStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -12,6 +14,7 @@ data class SocialUser(
     val avatarUrl: String?,
     val headerUrl: String?,
     val createdAt: Long,
+    val board: List<BoardItem> = emptyList(),
 ) {
     val isStaff: Boolean get() = role == "admin" || role == "moderator"
     val isAdmin: Boolean get() = role == "admin"
@@ -164,6 +167,7 @@ fun JSONObject.toSocialUser(base: String): SocialUser = SocialUser(
     avatarUrl = optStringOrNull("avatar_url")?.let { absoluteMedia(base, it) },
     headerUrl = optStringOrNull("header_url")?.let { absoluteMedia(base, it) },
     createdAt = optLong("created_at", 0L),
+    board = ProgressStore.boardFromServer(optStringOrNull("board")),
 )
 
 fun JSONObject.toReactionCounts(): ReactionCounts {

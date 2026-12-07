@@ -146,13 +146,29 @@ object SwemoryIcons {
         )
     }
 
-    val Hope: ImageVector = icon("Hope") {
+    val Experience: ImageVector = icon("Experience") {
         fill(
-            "M12,2.6 C16,2.6 19.2,5.8 19.2,9.8 C19.2,12.2 18,14.1 16.3,15.5 " +
-                "C15.7,16 15.4,16.5 15.3,17.1 H8.7 C8.6,16.5 8.3,16 7.7,15.5 " +
-                "C6,14.1 4.8,12.2 4.8,9.8 C4.8,5.8 8,2.6 12,2.6 Z",
+            "M12,3.6 C15.5,3.6 18.3,6.4 18.3,9.9 C18.3,12 17.3,13.7 15.8,14.9 " +
+                "C15.3,15.3 15,15.8 14.9,16.4 H9.1 C9,15.8 8.7,15.3 8.2,14.9 " +
+                "C6.7,13.7 5.7,12 5.7,9.9 C5.7,6.4 8.5,3.6 12,3.6 Z",
         )
-        fill(roundRect(9f, 18.2f, 15f, 20.4f, 1.1f))
+        fill(roundRect(9.3f, 17.3f, 14.7f, 19.4f, 1f))
+        fill("M3.2,5.2 L3.7,6.4 L4.9,6.9 L3.7,7.4 L3.2,8.6 L2.7,7.4 L1.5,6.9 L2.7,6.4 Z")
+        fill("M20.5,2.2 L20.9,3.2 L21.9,3.6 L20.9,4 L20.5,5 L20.1,4 L19.1,3.6 L20.1,3.2 Z")
+        fill("M19.6,15.8 L20,16.8 L21,17.2 L20,17.6 L19.6,18.6 L19.2,17.6 L18.2,17.2 L19.2,16.8 Z")
+    }
+
+    val Store: ImageVector = icon("Store") {
+        fill("M4,10.2 L5.3,4.7 H18.7 L20,10.2 C20,11.5 19.1,12.4 17.9,12.4 C16.9,12.4 16,11.8 15.8,10.8 C15.6,11.8 14.8,12.4 13.8,12.4 C12.8,12.4 12,11.8 11.8,10.8 C11.6,11.8 10.8,12.4 9.8,12.4 C8.8,12.4 8,11.8 7.8,10.8 C7.6,11.8 6.7,12.4 5.7,12.4 C4.7,12.4 4,11.5 4,10.2 Z")
+        stroke(roundRect(5f, 13.3f, 19f, 21f, 2.2f), 1.7f)
+        stroke("M10,13.3 V21", 1.7f)
+    }
+
+    val PhoneBook: ImageVector = icon("PhoneBook") {
+        stroke(roundRect(4.2f, 2.8f, 19.8f, 21.2f, 3.2f), 1.7f)
+        stroke("M7.4,2.8 V21.2", 1.7f)
+        fill(circle(13.6f, 8.5f, 2.4f))
+        stroke("M9.7,15.5 C10.3,13.8 11.8,12.8 13.6,12.8 C15.4,12.8 16.9,13.8 17.5,15.5", 1.7f)
     }
 
     // A rounded heart marks special memories.
@@ -451,7 +467,7 @@ object SwemoryIcons {
     }
 
     val all: List<ImageVector> = listOf(
-        Pantry, Camera, Map, Person, Feed, Shield, Report, Star, Hope, Sparkle, Share, Download, Info, Settings, Edit,
+        Pantry, Camera, Map, Person, Feed, Shield, Report, Star, Experience, Store, PhoneBook, Sparkle, Share, Download, Info, Settings, Edit,
         Lock, ArrowBack, Close, Check, Delete, Refresh, External, LocationPin, LocationOff,
         Flip, Calendar, Clock, Globe, Brush, Watermark, Swap, Merge, RandomPhoto, Mug, Leaf, Sun, Moon,
         Flower, Cloud, Drop, Flame, Feather, Sunrise,

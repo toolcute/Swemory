@@ -16,7 +16,6 @@ class MemoryRepository(
     private val dao: MemoryDao,
     private val prefs: Prefs,
 ) {
-    private val hopeMutex = Mutex()
     private val deleteMutex = Mutex()
 
     private val ownerKey: String get() = prefs.activeSpaceKey
@@ -38,7 +37,6 @@ class MemoryRepository(
     suspend fun add(memory: MemoryEntity): Long {
         val space = ownerKey
         val id = dao.insert(memory.copy(ownerKey = space))
-        prefs.claimMilestones(dao.count(space))
         return id
     }
 
@@ -46,29 +44,8 @@ class MemoryRepository(
         dao.setPlace(id, city, country)
     }
 
-    suspend fun assignHope(id: Long): HopeResult = hopeMutex.withLock {
-        val memory = dao.getById(id, ownerKey) ?: return@withLock HopeResult.NotEnough
-        if (memory.specialMarks >= MemoryDao.MAX_SPECIAL_MARKS) return@withLock HopeResult.AlreadyFull
-        if (prefs.hope.value.balance <= 0) return@withLock HopeResult.NotEnough
-        if (!dao.assignHope(id)) return@withLock HopeResult.AlreadyFull
-        prefs.spendHope()
-        HopeResult.Ok
-    }
-
-    suspend fun exchangeTwoForHope(firstId: Long, secondId: Long): HopeResult = hopeMutex.withLock {
-        val space = ownerKey
-        val first = dao.getById(firstId, space) ?: return@withLock HopeResult.InvalidSelection
-        val second = dao.getById(secondId, space) ?: return@withLock HopeResult.InvalidSelection
-        if (!dao.exchangeTwoForHope(first.id, second.id)) HopeResult.InvalidSelection
-        else {
-            prefs.addHope(1)
-            HopeResult.Ok
-        }
-    }
-
     suspend fun delete(memory: MemoryEntity): DeleteResult = deleteMutex.withLock {
         if (memory.ownerKey != ownerKey) return@withLock DeleteResult.WeeklyLimit
-        if (memory.specialMarks > 0) return@withLock DeleteResult.Special
         if (!prefs.tryConsumeDeletion()) return@withLock DeleteResult.WeeklyLimit
         dao.delete(memory)
         if (prefs.profile.value.headerPhotoId == memory.id) {
@@ -76,6 +53,7 @@ class MemoryRepository(
         }
         runCatching { File(memory.filePath).delete() }
         memory.watermarkedPath?.let { runCatching { File(it).delete() } }
+        prefs.onMemoryDeleted()
         DeleteResult.Ok
     }
 
@@ -86,13 +64,5 @@ class MemoryRepository(
 
 enum class DeleteResult {
     Ok,
-    Special,
     WeeklyLimit,
-}
-
-enum class HopeResult {
-    Ok,
-    NotEnough,
-    AlreadyFull,
-    InvalidSelection,
 }

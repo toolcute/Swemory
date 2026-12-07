@@ -62,7 +62,6 @@ import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.ui.MainViewModel
 import com.toolcute.swemory.ui.components.EmptyState
 import com.toolcute.swemory.ui.components.GlassPill
-import com.toolcute.swemory.ui.components.HopeDialog
 import com.toolcute.swemory.ui.components.MemoryTile
 import com.toolcute.swemory.ui.components.VibeChip
 import com.toolcute.swemory.ui.components.VibeDot
@@ -86,8 +85,7 @@ fun PantryScreen(
 ) {
     val palette = LocalSwemory.current
     val memories by viewModel.memories.collectAsStateWithLifecycle()
-    val hope by viewModel.hope.collectAsStateWithLifecycle()
-    var showHope by remember { mutableStateOf(false) }
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
 
     val totalBytes = memories.sumOf { it.sizeBytes }
 
@@ -125,19 +123,16 @@ fun PantryScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    GlassPill(
-                        modifier = Modifier.padding(top = 4.dp),
-                        onClick = { showHope = true },
-                    ) {
+                    GlassPill(modifier = Modifier.padding(top = 4.dp)) {
                         Icon(
-                            SwemoryIcons.Hope,
+                            SwemoryIcons.Experience,
                             contentDescription = null,
                             tint = palette.accent,
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.size(5.dp))
                         Text(
-                            "${hope.balance}",
+                            "Lv. ${progress.level}",
                             color = palette.text,
                             style = MaterialTheme.typography.labelSmall,
                         )
@@ -211,15 +206,6 @@ fun PantryScreen(
         }
     }
 
-    if (showHope) {
-        HopeDialog(
-            memories = memories,
-            hope = hope,
-            onDismiss = { showHope = false },
-            onAssign = { id -> viewModel.assignHope(id) },
-            onExchange = { first, second -> viewModel.exchangeTwo(first, second) },
-        )
-    }
 }
 
 @Composable
@@ -453,22 +439,6 @@ private fun CarouselMeta(memory: MemoryEntity, modifier: Modifier = Modifier) {
                 )
             }
             Spacer(Modifier.weight(1f))
-            if (memory.isSpecial) {
-                GlassPill {
-                    Icon(
-                        SwemoryIcons.Sparkle,
-                        contentDescription = null,
-                        tint = Color(0xFFF6D7B8),
-                        modifier = Modifier.size(11.dp),
-                    )
-                    Text(
-                        tr("особое", "special", "特別"),
-                        color = Color(0xFFF6D7B8),
-                        fontSize = 9.sp,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-            }
         }
         Column(
             modifier = Modifier

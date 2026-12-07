@@ -55,24 +55,6 @@ fun MemoryTile(
         if (dimmed) {
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.7f)))
         }
-        if (memory.isSpecial && showBadge) {
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(4.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    com.toolcute.swemory.ui.icons.SwemoryIcons.Sparkle,
-                    contentDescription = null,
-                    tint = Color(0xFFF6D7B8),
-                    modifier = Modifier.size(9.dp),
-                )
-            }
-        }
         if (selected) {
             Box(
                 modifier = Modifier

@@ -49,7 +49,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.toolcute.swemory.data.DeleteResult
-import com.toolcute.swemory.data.HopeResult
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.image.VibeProcessor
@@ -89,7 +88,6 @@ fun ViewerScreen(
     val palette = LocalSwemory.current
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val hope by viewModel.hope.collectAsStateWithLifecycle()
     val deletion by viewModel.deletion.collectAsStateWithLifecycle()
     val startIndex = remember(memoryId, memories.size) {
         memories.indexOfFirst { it.id == memoryId }.coerceAtLeast(0)
@@ -341,10 +339,6 @@ fun ViewerScreen(
                     )
                 }
             }
-            KeyValueRow(
-                tr("Статус", "Status", "状態"),
-                if (memory.specialMarks > 0) tr("Особое воспоминание", "Special memory", "特別な思い出") else tr("Обычное воспоминание", "Ordinary memory", "普通の思い出"),
-            )
             KeyValueRow(tr("Место", "Place", "場所"), memoryPlace(memory.city, memory.country) ?: if (memory.lat != null) "координаты сохранены" else "нет геометки")
             if (memory.lat != null && memory.lon != null) {
                 KeyValueRow(tr("Координаты", "Coordinates", "座標"), formatCoordinates(memory.lat, memory.lon))
@@ -353,53 +347,16 @@ fun ViewerScreen(
             KeyValueRow(tr("Размер", "Size", "サイズ"), formatSize(memory.sizeBytes))
             KeyValueRow(tr("Удаления", "Deletions", "削除"), "${deletion.remaining} из ${deletion.limit} на этой неделе")
             Spacer(Modifier.height(10.dp))
-            if (memory.specialMarks < 2 && hope.balance > 0) {
-                AccentButton(
-                    text = tr("Назначить Надежду", "Assign Hope", "希望を割り当てる"),
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = SwemoryIcons.Hope,
-                    onClick = {
-                        scope.launch {
-                            infoMessage = when (val result = viewModel.assignHope(memory.id)) {
-                                HopeResult.Ok -> "Надежда теперь на этом фото. Метку нельзя снять."
-                                HopeResult.NotEnough -> "Свободных Надежд больше нет."
-                                HopeResult.AlreadyFull -> "У фото уже две метки."
-                                HopeResult.InvalidSelection -> "Не получилось."
-                            }
-                        }
-                    },
+            if (deletion.remaining > 0) {
+                Text(
+                    "Удалить воспоминание · осталось ${deletion.remaining} на этой неделе",
+                    color = palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(12.dp)
+                        .clickable { confirmDelete = true },
                 )
-                Spacer(Modifier.height(8.dp))
-            }
-            if (memory.specialMarks == 0) {
-                if (deletion.remaining > 0) {
-                    Text(
-                        "Удалить воспоминание · осталось ${deletion.remaining} на этой неделе",
-                        color = palette.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(12.dp)
-                            .clickable { confirmDelete = true },
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.surfaceHigh.copy(alpha = 0.6f))
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(SwemoryIcons.Delete, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            "Лимит 5 удалений на этой неделе закончился. Воспоминание останется до понедельника.",
-                            color = palette.muted,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
             } else {
                 Row(
                     modifier = Modifier
@@ -412,7 +369,7 @@ fun ViewerScreen(
                     Icon(SwemoryIcons.Delete, contentDescription = null, tint = palette.muted, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        "Особое воспоминание нельзя удалить или лишить метки.",
+                        "Лимит 5 удалений на этой неделе закончился. Воспоминание останется до понедельника.",
                         color = palette.muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -437,8 +394,6 @@ fun ViewerScreen(
                             DeleteResult.Ok -> onBack()
                             DeleteResult.WeeklyLimit -> infoMessage =
                                 "Лимит 5 удалений в неделю уже израсходован. Попробуйте в следующий понедельник."
-                            DeleteResult.Special -> infoMessage =
-                                "Особое воспоминание нельзя удалить или лишить метки."
                         }
                     }
                 },

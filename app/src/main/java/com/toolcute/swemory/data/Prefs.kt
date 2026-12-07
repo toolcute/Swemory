@@ -71,11 +71,6 @@ data class UserProfile(
     val hasCustomAvatar: Boolean get() = avatarPhotoId != null || avatarPath != null
 }
 
-data class HopeState(
-    val balance: Int,
-    val claimedSteps: Set<Int>,
-)
-
 data class DeletionState(
     val used: Int,
     val limit: Int,
@@ -105,8 +100,14 @@ class Prefs(context: Context) {
     private val _profile = MutableStateFlow(readProfile())
     val profile: StateFlow<UserProfile> = _profile.asStateFlow()
 
-    private val _hope = MutableStateFlow(readHope())
-    val hope: StateFlow<HopeState> = _hope.asStateFlow()
+    private val _progress = MutableStateFlow(readProgress())
+    val progress: StateFlow<ProgressState> = _progress.asStateFlow()
+
+    private val _trinkets = MutableStateFlow(readTrinkets())
+    val trinkets: StateFlow<TrinketState> = _trinkets.asStateFlow()
+
+    private val _tasks = MutableStateFlow(readTasks())
+    val tasks: StateFlow<TaskState> = _tasks.asStateFlow()
 
     private val _deletion = MutableStateFlow(readDeletionState())
     val deletion: StateFlow<DeletionState> = _deletion.asStateFlow()
@@ -138,6 +139,7 @@ class Prefs(context: Context) {
             }
             else -> syncProfileId(active)
         }
+        syncUniqueTrinkets()
     }
 
     private fun syncProfileId(active: AccountRecord?) {
@@ -311,7 +313,9 @@ class Prefs(context: Context) {
     private fun reloadLocalFlows() {
         _settings.value = readSettings()
         _profile.value = readProfile()
-        _hope.value = readHope()
+        _progress.value = readProgress()
+        _trinkets.value = readTrinkets()
+        _tasks.value = readTasks()
         _deletion.value = readDeletionState()
     }
 
@@ -330,13 +334,12 @@ class Prefs(context: Context) {
             .put("watermark", prefs.getBoolean("watermark", true))
             .put("font_choice", prefs.getInt("font_choice", 1))
             .put("language", prefs.getString("language", detectLanguage()) ?: detectLanguage())
-            .put("hope_balance", prefs.getInt("hope_balance", 1))
+            .put("experience", prefs.getLong("experience", 0L))
+            .put("coins_cents", prefs.getLong("coins_cents", 0L))
+            .put("trinkets", prefs.getString("trinkets_json", "") ?: "")
+            .put("tasks", prefs.getString("tasks_json", "") ?: "")
             .put("delete_week_key", prefs.getString("delete_week_key", "") ?: "")
             .put("delete_week_count", prefs.getInt("delete_week_count", 0))
-        val claimed = prefs.getStringSet("hope_claimed", setOf("0")) ?: setOf("0")
-        val arr = JSONArray()
-        claimed.forEach { arr.put(it) }
-        o.put("hope_claimed", arr)
         prefs.edit().putString("snapshot_$space", o.toString()).apply()
     }
 
@@ -362,7 +365,10 @@ class Prefs(context: Context) {
             .putBoolean("watermark", o.optBoolean("watermark", true))
             .putInt("font_choice", o.optInt("font_choice", 1))
             .putString("language", o.optString("language").ifBlank { fallbackLanguage })
-            .putInt("hope_balance", o.optInt("hope_balance", 1))
+            .putLong("experience", o.optLong("experience", 0L))
+            .putLong("coins_cents", o.optLong("coins_cents", 0L))
+            .putString("trinkets_json", o.optString("trinkets", ""))
+            .putString("tasks_json", o.optString("tasks", ""))
             .putString("delete_week_key", o.optString("delete_week_key").ifBlank { currentWeekKey() })
             .putInt("delete_week_count", o.optInt("delete_week_count", 0))
             .putString("active_space", space)
@@ -372,10 +378,6 @@ class Prefs(context: Context) {
         if (avatarPath.isNotBlank()) edit.putString("avatar_path", avatarPath) else edit.remove("avatar_path")
         val headerId = o.optLong("header_photo_id", -1L)
         if (headerId > 0) edit.putLong("header_photo_id", headerId) else edit.remove("header_photo_id")
-        val claimed = o.optJSONArray("hope_claimed")?.let { arr ->
-            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }.toSet()
-        } ?: setOf("0")
-        edit.putStringSet("hope_claimed", claimed.ifEmpty { setOf("0") })
         edit.apply()
         reloadLocalFlows()
     }
@@ -396,8 +398,10 @@ class Prefs(context: Context) {
             .putBoolean("watermark", true)
             .putInt("font_choice", 1)
             .putString("language", language)
-            .putInt("hope_balance", 1)
-            .putStringSet("hope_claimed", setOf("0"))
+            .putLong("experience", 0L)
+            .putLong("coins_cents", 0L)
+            .remove("trinkets_json")
+            .remove("tasks_json")
             .putString("delete_week_key", currentWeekKey())
             .putInt("delete_week_count", 0)
             .putString("active_space", space)
@@ -451,19 +455,16 @@ class Prefs(context: Context) {
         )
     }
 
-    private fun readHope(): HopeState {
-        val stored = prefs.getStringSet("hope_claimed", null)
-        val claimed = stored ?: setOf("0").also { first ->
-            prefs.edit()
-                .putStringSet("hope_claimed", first)
-                .putInt("hope_balance", 1)
-                .apply()
-        }
-        return HopeState(
-            balance = prefs.getInt("hope_balance", 0),
-            claimedSteps = claimed.mapNotNull { it.toIntOrNull() }.toSet(),
-        )
-    }
+    private fun readProgress() = ProgressState(
+        experience = prefs.getLong("experience", 0L).coerceAtLeast(0L),
+        coinsCents = prefs.getLong("coins_cents", 0L).coerceAtLeast(0L),
+    )
+
+    private fun readTrinkets(): TrinketState =
+        ProgressStore.trinketsFromJson(prefs.getString("trinkets_json", null))
+
+    private fun readTasks(): TaskState =
+        ProgressStore.tasksFromJson(prefs.getString("tasks_json", null))
 
     fun setTheme(id: Int) = updateSettings { copy(themeId = id) }
 
@@ -619,6 +620,7 @@ class Prefs(context: Context) {
             activeSpaceKey = targetSpace,
         )
         _deletion.value = readDeletionState()
+        syncUniqueTrinkets()
         return true
     }
 
@@ -649,6 +651,7 @@ class Prefs(context: Context) {
             activeSpaceKey = target.effectiveSpace,
         )
         _deletion.value = readDeletionState()
+        syncUniqueTrinkets()
         return true
     }
 
@@ -767,6 +770,7 @@ class Prefs(context: Context) {
             maxAccounts = maxAccountsFor(list),
         )
         if (name != null) _profile.value = _profile.value.copy(name = name.trim())
+        syncUniqueTrinkets()
     }
 
     fun clearServerSession() {
@@ -865,38 +869,225 @@ class Prefs(context: Context) {
         saveSnapshot(_account.value.activeSpaceKey)
     }
 
-    @Synchronized
-    fun claimMilestones(photoCount: Int): Int {
-        val current = _hope.value
-        val reached = HopeMilestones.steps.filter { it.photos <= photoCount }
-        val fresh = reached.filter { it.photos !in current.claimedSteps }
-        if (fresh.isEmpty()) return 0
-        val claimed = current.claimedSteps + fresh.map { it.photos }
-        val balance = current.balance + fresh.size
-        prefs.edit()
-            .putStringSet("hope_claimed", claimed.map { it.toString() }.toSet())
-            .putInt("hope_balance", balance)
-            .apply()
-        _hope.value = HopeState(balance, claimed)
-        return fresh.size
+    fun addExperience(amount: Long) {
+        if (amount <= 0L) return
+        val next = _progress.value.copy(experience = _progress.value.experience + amount)
+        prefs.edit().putLong("experience", next.experience).apply()
+        _progress.value = next
+        saveSnapshot(_account.value.activeSpaceKey)
     }
 
-    @Synchronized
-    fun spendHope(): Boolean {
-        val current = _hope.value
-        if (current.balance <= 0) return false
-        val balance = current.balance - 1
-        prefs.edit().putInt("hope_balance", balance).apply()
-        _hope.value = current.copy(balance = balance)
+    fun addCoinsCents(amount: Long) {
+        if (amount <= 0L) return
+        val next = _progress.value.copy(coinsCents = _progress.value.coinsCents + amount)
+        prefs.edit().putLong("coins_cents", next.coinsCents).apply()
+        _progress.value = next
+        saveSnapshot(_account.value.activeSpaceKey)
+    }
+
+    fun spendCoinsCents(amount: Long): Boolean {
+        if (amount <= 0L) return true
+        val current = _progress.value
+        if (current.coinsCents < amount) return false
+        val next = current.copy(coinsCents = current.coinsCents - amount)
+        prefs.edit().putLong("coins_cents", next.coinsCents).apply()
+        _progress.value = next
+        saveSnapshot(_account.value.activeSpaceKey)
         return true
     }
 
-    @Synchronized
-    fun addHope(count: Int = 1) {
-        val current = _hope.value
-        val balance = current.balance + count
-        prefs.edit().putInt("hope_balance", balance).apply()
-        _hope.value = current.copy(balance = balance)
+    private fun saveTrinkets(state: TrinketState) {
+        prefs.edit().putString("trinkets_json", ProgressStore.trinketsToJson(state)).apply()
+        _trinkets.value = state
+        saveSnapshot(_account.value.activeSpaceKey)
+    }
+
+    fun grantTrinket(id: Int, obtainedAt: Long = System.currentTimeMillis()): Boolean {
+        if (id !in Trinkets.realIds) return false
+        val current = _trinkets.value
+        if (id in current.owned) return false
+        saveTrinkets(
+            current.copy(
+                owned = current.owned + id,
+                obtainedAt = current.obtainedAt + (id to obtainedAt),
+            ),
+        )
+        return true
+    }
+
+    fun syncUniqueTrinkets() {
+        val account = _account.value
+        val userId = account.userId
+        if (!userId.isNullOrBlank() && userId.equals("cute", ignoreCase = true)) {
+            grantTrinket(115)
+        }
+        if (account.role == "moderator") {
+            grantTrinket(132)
+        }
+        if (!userId.isNullOrBlank() && userId.equals("cute", ignoreCase = true) &&
+            !prefs.getBoolean("cute_bonus_250_v16", false)
+        ) {
+            prefs.edit().putBoolean("cute_bonus_250_v16", true).apply()
+            addCoinsCents(25_000L)
+        }
+    }
+
+    fun placeOnBoard(id: Int, x: Float, y: Float): Boolean {
+        val current = _trinkets.value
+        if (id !in current.owned) return false
+        val item = BoardItem(
+            trinketId = id,
+            x = x.coerceIn(0.04f, 0.96f),
+            y = y.coerceIn(0.04f, 0.96f),
+            customName = current.customNames[id].orEmpty(),
+        )
+        val board = current.board.toMutableList()
+        val existing = board.indexOfFirst { it.trinketId == id }
+        if (existing >= 0) {
+            board[existing] = item
+        } else {
+            if (board.size >= 12) return false
+            board += item
+        }
+        saveTrinkets(current.copy(board = board))
+        return true
+    }
+
+    fun moveBoardItem(id: Int, x: Float, y: Float) {
+        val current = _trinkets.value
+        val board = current.board.map {
+            if (it.trinketId == id) {
+                it.copy(x = x.coerceIn(0.04f, 0.96f), y = y.coerceIn(0.04f, 0.96f))
+            } else {
+                it
+            }
+        }
+        saveTrinkets(current.copy(board = board))
+    }
+
+    fun removeBoardItem(id: Int) {
+        val current = _trinkets.value
+        saveTrinkets(current.copy(board = current.board.filterNot { it.trinketId == id }))
+    }
+
+    fun renameTrinket(id: Int, name: String) {
+        val current = _trinkets.value
+        val clean = name.trim().take(40)
+        val names = current.customNames.toMutableMap()
+        if (clean.isBlank()) names.remove(id) else names[id] = clean
+        val board = current.board.map {
+            if (it.trinketId == id) it.copy(customName = clean) else it
+        }
+        saveTrinkets(current.copy(customNames = names, board = board))
+    }
+
+    fun boardForUserId(userId: String): List<BoardItem> {
+        if (userId.isBlank()) return emptyList()
+        if (_account.value.userId.equals(userId, ignoreCase = true)) {
+            return _trinkets.value.board
+        }
+        val all = prefs.all
+        for ((key, value) in all) {
+            if (!key.startsWith("snapshot_") || value !is String) continue
+            val snapshot = runCatching { JSONObject(value) }.getOrNull() ?: continue
+            if (!snapshot.optString("id_word").equals(userId, ignoreCase = true)) continue
+            return ProgressStore.trinketsFromJson(snapshot.optString("trinkets")).board
+        }
+        return emptyList()
+    }
+
+    fun setBoardFromServer(items: List<BoardItem>) {
+        val current = _trinkets.value
+        val allowed = items.filter { it.trinketId in current.owned }.distinctBy { it.trinketId }.take(12)
+        if (allowed == current.board) return
+        saveTrinkets(current.copy(board = allowed))
+    }
+
+    private fun saveTasks(state: TaskState) {
+        prefs.edit().putString("tasks_json", ProgressStore.tasksToJson(state)).apply()
+        _tasks.value = state
+        saveSnapshot(_account.value.activeSpaceKey)
+    }
+
+    fun recordCounter(key: String, amount: Int = 1) {
+        if (amount <= 0) return
+        val current = _tasks.value.normalized()
+        val daily = current.dailyCounts.toMutableMap()
+        daily[key] = (daily[key] ?: 0) + amount
+        val weekly = current.weeklyCounts.toMutableMap()
+        weekly[key] = (weekly[key] ?: 0) + amount
+        saveTasks(current.copy(dailyCounts = daily, weeklyCounts = weekly))
+    }
+
+    fun markSpecialTask(id: String) {
+        val current = _tasks.value.normalized()
+        if (id in current.specialDone) return
+        saveTasks(current.copy(specialDone = current.specialDone + id))
+    }
+
+    fun onMemoryCaptured(isFirst: Boolean) {
+        recordCounter("photos")
+        addExperience(5)
+        addCoinsCents(5)
+        if (isFirst) markSpecialTask("first_memory")
+    }
+
+    fun onPostPublished(vibeId: Int, hasLocation: Boolean, description: String) {
+        recordCounter("posts")
+        addExperience(25)
+        when (vibeId) {
+            1 -> markSpecialTask("post_calm")
+            7 -> markSpecialTask("post_spicy")
+            2 -> markSpecialTask("post_warm")
+            5 -> markSpecialTask("post_dreamy")
+            8 -> markSpecialTask("post_quiet")
+        }
+        if (hasLocation) markSpecialTask("post_location")
+        if (description.contains('?')) markSpecialTask("question_text")
+    }
+
+    fun onCommentWritten(text: String) {
+        recordCounter("comments")
+        addExperience(2)
+        if (text.contains('?')) markSpecialTask("question_text")
+    }
+
+    fun onReactionGiven() {
+        recordCounter("likes")
+        addExperience(1)
+    }
+
+    fun onFriendCommentSeen() {
+        markSpecialTask("friend_comment")
+    }
+
+    fun onMemoryDeleted() {
+        addExperience(20)
+        addCoinsCents(0)
+        markSpecialTask("delete_memory")
+    }
+
+    data class ClaimResult(
+        val ok: Boolean,
+        val xp: Long = 0L,
+        val coinsCents: Long = 0L,
+        val trinketId: Int? = null,
+    )
+
+    fun claimTask(id: String): ClaimResult {
+        val def = Tasks.get(id) ?: return ClaimResult(false)
+        val current = _tasks.value.normalized()
+        if (!current.done(def) || current.claimed(def)) return ClaimResult(false)
+        val next = when (def.period) {
+            TaskPeriod.DAILY -> current.copy(claimedDaily = current.claimedDaily + id)
+            TaskPeriod.WEEKLY -> current.copy(claimedWeekly = current.claimedWeekly + id)
+            TaskPeriod.SPECIAL -> current.copy(specialClaimed = current.specialClaimed + id)
+        }
+        saveTasks(next)
+        if (def.xp > 0) addExperience(def.xp)
+        if (def.coinsCents > 0) addCoinsCents(def.coinsCents)
+        def.trinketId?.let { grantTrinket(it) }
+        return ClaimResult(true, def.xp, def.coinsCents, def.trinketId)
     }
 
     private fun weeklyDeleteLimit(): Int = if (prefs.getString("server_role", "user") == "star") 10 else 5

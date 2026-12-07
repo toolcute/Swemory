@@ -33,7 +33,7 @@ object ProfileCardRenderer {
         context: Context,
         profile: UserProfile,
         memories: Int,
-        special: Int,
+        level: Int,
         topVibe: String,
         palette: CardPalette,
         avatar: Bitmap?,
@@ -129,7 +129,7 @@ object ProfileCardRenderer {
         canvas.drawRect(100f, 610f, 980f, 612f, divider)
 
         drawStat(canvas, 200f, 700f, memories.toString(), "воспоминаний", palette, bold, typeface)
-        drawStat(canvas, 540f, 700f, special.toString(), "особых", palette, bold, typeface)
+        drawStat(canvas, 540f, 700f, level.toString(), "уровень", palette, bold, typeface)
         val days = ((System.currentTimeMillis() - profile.firstLaunch) / 86_400_000L).coerceAtLeast(0)
         drawStat(canvas, 880f, 700f, maxOf(1L, days).toString(), "дней со мной", palette, bold, typeface)
 
@@ -165,7 +165,7 @@ object ProfileCardRenderer {
         }
         val date = SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(Date(profile.firstLaunch))
         canvas.drawText("первый день · $date", 540f, 1092f, sub)
-        canvas.drawText("сделано в Swemory · v1.5", 540f, 1192f, sub.also { it.textSize = 24f })
+        canvas.drawText("сделано в Swemory · v1.6", 540f, 1192f, sub.also { it.textSize = 24f })
 
         val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.accent }
         canvas.drawCircle(135f, 1240f, 26f, logoPaint)
