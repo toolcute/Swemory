@@ -22,8 +22,8 @@ android {
         applicationId = "com.toolcute.swemory"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "1.8"
+        versionCode = 28
+        versionName = "1.8.1"
         vectorDrawables.useSupportLibrary = true
     }
 

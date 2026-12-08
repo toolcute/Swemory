@@ -454,7 +454,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         if (page.posts.isNotEmpty()) {
-            viewModelScope.launch { migrateLocalPostTags(page.posts) }
+            viewModelScope.launch { migrateLocalPostTags() }
         }
     }
 
@@ -552,34 +552,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     /**
-     * Older builds stored hashtags only on this device. Push them to the server
-     * once so they become visible to everybody, then drop the local copy.
+     * Older builds stored hashtags only on this device. Push every local post
+     * tag to the server once (not just the first feed page), then drop the local
+     * copy. Tags that belong to another account on the same device are skipped.
      */
-    private suspend fun migrateLocalPostTags(posts: List<SocialPost>) {
+    private suspend fun migrateLocalPostTags() {
+        if (localTagMigrationRunning) return
         val userId = prefs.account.value.userId ?: return
         if (!prefs.account.value.isRegistered) return
-        for (post in posts) {
-            if (!post.author.id.equals(userId, ignoreCase = true)) continue
-            val local = prefs.tagsFor(postTagKey(post.id))
-            if (local.isEmpty()) continue
-            val merged = (post.tags + local).mapNotNull { Hashtags.clean(it) }
-                .distinct().take(6)
-            if (merged == post.tags) {
-                local.forEach { prefs.removeTag(postTagKey(post.id), it) }
-                continue
-            }
-            try {
-                val updated = social.updatePostTags(post.id, merged)
-                _feed.value = _feed.value.map { if (it.id == updated.id) updated else it }
-                _myPublicPosts.value = _myPublicPosts.value.map {
-                    if (it.id == updated.id) updated else it
+        val keys = prefs.tags.value.keys.filter { it.startsWith("p:") }
+        if (keys.isEmpty()) return
+        localTagMigrationRunning = true
+        try {
+            for (key in keys) {
+                val postId = key.removePrefix("p:")
+                if (postId.isBlank()) continue
+                val local = prefs.tagsFor(key)
+                if (local.isEmpty()) continue
+                val known = _feed.value.firstOrNull { it.id == postId }
+                val post = known
+                    ?: runCatching { social.postDetail(postId).post }.getOrNull()
+                    ?: continue
+                if (!post.author.id.equals(userId, ignoreCase = true)) continue
+                val merged = (post.tags + local).mapNotNull { Hashtags.clean(it) }
+                    .distinct().take(6)
+                try {
+                    val updated = if (merged == post.tags) post else social.updatePostTags(postId, merged)
+                    local.forEach { prefs.removeTag(key, it) }
+                    _feed.value = _feed.value.map { if (it.id == updated.id) updated else it }
+                    _myPublicPosts.value = _myPublicPosts.value.map {
+                        if (it.id == updated.id) updated else it
+                    }
+                } catch (_: Exception) {
+                    // keep the local copy for the next attempt
                 }
-                local.forEach { prefs.removeTag(postTagKey(post.id), it) }
-            } catch (_: Exception) {
-                // keep the local copy for the next attempt
             }
+        } finally {
+            localTagMigrationRunning = false
         }
     }
+
+    private var localTagMigrationRunning = false
 
     suspend fun socialPostDetail(id: String) = withContext(Dispatchers.IO) { social.postDetail(id) }
 
