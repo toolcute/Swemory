@@ -106,6 +106,18 @@ class SocialRepository(private val prefs: Prefs) {
         post to result.json.optInt("remaining_today", 0)
     }
 
+    suspend fun updatePostTags(postId: String, tags: List<String>): SocialPost =
+        withContext(Dispatchers.IO) {
+            val arr = JSONArray()
+            tags.forEach { arr.put(it) }
+            val result = api.postJson(
+                "/api/posts/${encode(postId)}/tags",
+                JSONObject().put("tags", arr),
+            )
+            result.json.optJSONObject("post")?.toSocialPost(result.base)
+                ?: throw SocialException("bad_response", 0)
+        }
+
     suspend fun updateLocation(
         postId: String,
         mode: String,
@@ -190,12 +202,57 @@ class SocialRepository(private val prefs: Prefs) {
         val result = api.get("/api/admin/overview")
         val counts = result.json.optJSONObject("counts")
         val server = result.json.optJSONObject("server")
+        val activity = result.json.optJSONArray("activity")?.let { arr ->
+            (0 until arr.length()).mapNotNull { index ->
+                val a = arr.optJSONObject(index) ?: return@mapNotNull null
+                AdminActivity(
+                    day = a.optLong("day", 0L),
+                    posts = a.optInt("posts", 0),
+                    comments = a.optInt("comments", 0),
+                    users = a.optInt("users", 0),
+                )
+            }
+        } ?: emptyList()
+        val topUsers = result.json.optJSONArray("top_users")?.let { arr ->
+            (0 until arr.length()).mapNotNull { index ->
+                val u = arr.optJSONObject(index) ?: return@mapNotNull null
+                AdminUser(
+                    user = u.toSocialUser(result.base),
+                    posts = u.optInt("posts", 0),
+                    comments = u.optInt("comments", 0),
+                )
+            }
+        } ?: emptyList()
+        val recent = result.json.optJSONArray("recent")?.let { arr ->
+            (0 until arr.length()).mapNotNull { index ->
+                val r = arr.optJSONObject(index) ?: return@mapNotNull null
+                AdminLogEntry(
+                    id = r.optLong("id", 0L),
+                    actorId = r.optString("actor_id"),
+                    actorName = r.optString("actor_name"),
+                    action = r.optString("action"),
+                    target = r.optStringOrNull("target"),
+                    createdAt = r.optLong("created_at", 0L),
+                )
+            }
+        } ?: emptyList()
         AdminOverview(
             counts = AdminCounts(
                 users = counts?.optInt("users", 0) ?: 0,
                 posts = counts?.optInt("posts", 0) ?: 0,
                 comments = counts?.optInt("comments", 0) ?: 0,
                 reports = counts?.optInt("reports", 0) ?: 0,
+                reportsResolved = counts?.optInt("reports_resolved", 0) ?: 0,
+                frozen = counts?.optInt("frozen", 0) ?: 0,
+                staff = counts?.optInt("staff", 0) ?: 0,
+                reactions = counts?.optInt("reactions", 0) ?: 0,
+                usersToday = counts?.optInt("users_today", 0) ?: 0,
+                postsToday = counts?.optInt("posts_today", 0) ?: 0,
+                commentsToday = counts?.optInt("comments_today", 0) ?: 0,
+                reportsToday = counts?.optInt("reports_today", 0) ?: 0,
+                usersWeek = counts?.optInt("users_week", 0) ?: 0,
+                postsWeek = counts?.optInt("posts_week", 0) ?: 0,
+                commentsWeek = counts?.optInt("comments_week", 0) ?: 0,
             ),
             role = result.json.optString("role", "user"),
             server = ServerStatus(
@@ -209,7 +266,18 @@ class SocialRepository(private val prefs: Prefs) {
                 workerNode = server?.optJSONObject("worker")?.optString("node")?.takeIf { it.isNotBlank() },
                 colo = server?.optString("colo")?.takeIf { it.isNotBlank() },
             ),
+            activity = activity,
+            topUsers = topUsers,
+            recent = recent,
+            perms = result.json.optStringList("perms"),
         )
+    }
+
+    suspend fun setPermissions(id: String, perms: List<String>) = withContext(Dispatchers.IO) {
+        val arr = JSONArray()
+        perms.forEach { arr.put(it) }
+        api.postJson("/api/admin/users/${encode(id)}/perms", JSONObject().put("perms", arr))
+        Unit
     }
 
     suspend fun adminReports(): List<AdminReport> = withContext(Dispatchers.IO) {

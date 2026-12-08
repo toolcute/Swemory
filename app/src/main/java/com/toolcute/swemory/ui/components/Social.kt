@@ -408,7 +408,6 @@ fun PostDetailDialog(
     val uiLang = LocalLang.current
     val palette = LocalSwemory.current
     val account by viewModel.account.collectAsStateWithLifecycle()
-    val tagOverrides by viewModel.tags.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val translator = remember { TranslationService() }
     val langCode = LocalLang.current.code
@@ -554,7 +553,7 @@ fun PostDetailDialog(
                         }
                         val postTags = Hashtags.merge(
                             item.description,
-                            tagOverrides[viewModel.postTagKey(item.id)].orEmpty(),
+                            item.tags,
                         )
                         val isOwner = account.userId != null && account.userId == item.author.id
                         if (postTags.isNotEmpty() || isOwner) {
@@ -564,7 +563,23 @@ fun PostDetailDialog(
                                     canAdd = isOwner,
                                     onTag = { tag -> onTagSearch?.invoke(tag) },
                                     onAdd = { showTagAdd = true },
-                                    onRemove = { tag -> viewModel.removeTag(viewModel.postTagKey(item.id), tag) },
+                                    onRemove = { tag ->
+                                        scope.launch {
+                                            runCatching {
+                                                viewModel.updatePostTags(item.id, item.tags - tag)
+                                            }.onSuccess { updated ->
+                                                detail = detail?.copy(post = updated)
+                                            }.onFailure {
+                                                actionMessage = trFor(
+                                                    uiLang,
+                                                    "Не удалось сохранить хештег",
+                                                    "Could not save the hashtag",
+                                                    "ハッシュタグを保存できませんでした",
+                                                )
+                                            }
+                                        }
+                                    },
+                                    removable = { tag -> tag in item.tags },
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
@@ -765,7 +780,29 @@ fun PostDetailDialog(
     if (showTagAdd && detail != null) {
         TagAddDialog(
             onDismiss = { showTagAdd = false },
-            onAdd = { raw -> viewModel.addTag(viewModel.postTagKey(postId), raw) },
+            onAdd = { raw ->
+                val tag = Hashtags.clean(raw)
+                if (tag == null) {
+                    false
+                } else {
+                    val current = detail?.post?.tags.orEmpty()
+                    if (tag !in current) {
+                        scope.launch {
+                            runCatching { viewModel.updatePostTags(postId, current + tag) }
+                                .onSuccess { updated -> detail = detail?.copy(post = updated) }
+                                .onFailure {
+                                    actionMessage = trFor(
+                                        uiLang,
+                                        "Не удалось сохранить хештег",
+                                        "Could not save the hashtag",
+                                        "ハッシュタグを保存できませんでした",
+                                    )
+                                }
+                        }
+                    }
+                    true
+                }
+            },
         )
     }
     if (actionMessage != null) {

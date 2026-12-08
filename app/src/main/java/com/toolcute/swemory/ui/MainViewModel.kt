@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.toolcute.swemory.SwemoryApp
 import com.toolcute.swemory.data.AppSettings
+import com.toolcute.swemory.data.Hashtags
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.Trinkets
 import com.toolcute.swemory.data.TrinketState
@@ -452,6 +453,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 headerUrl = me.headerUrl,
             )
         }
+        if (page.posts.isNotEmpty()) {
+            viewModelScope.launch { migrateLocalPostTags(page.posts) }
+        }
     }
 
     fun refreshMe() {
@@ -538,6 +542,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         post
     }
 
+    suspend fun updatePostTags(postId: String, tags: List<String>): SocialPost =
+        withContext(Dispatchers.IO) {
+            val clean = tags.mapNotNull { Hashtags.clean(it) }.distinct().take(6)
+            val post = social.updatePostTags(postId, clean)
+            _feed.value = _feed.value.map { if (it.id == postId) post else it }
+            _myPublicPosts.value = _myPublicPosts.value.map { if (it.id == postId) post else it }
+            post
+        }
+
+    /**
+     * Older builds stored hashtags only on this device. Push them to the server
+     * once so they become visible to everybody, then drop the local copy.
+     */
+    private suspend fun migrateLocalPostTags(posts: List<SocialPost>) {
+        val userId = prefs.account.value.userId ?: return
+        if (!prefs.account.value.isRegistered) return
+        for (post in posts) {
+            if (!post.author.id.equals(userId, ignoreCase = true)) continue
+            val local = prefs.tagsFor(postTagKey(post.id))
+            if (local.isEmpty()) continue
+            val merged = (post.tags + local).mapNotNull { Hashtags.clean(it) }
+                .distinct().take(6)
+            if (merged == post.tags) {
+                local.forEach { prefs.removeTag(postTagKey(post.id), it) }
+                continue
+            }
+            try {
+                val updated = social.updatePostTags(post.id, merged)
+                _feed.value = _feed.value.map { if (it.id == updated.id) updated else it }
+                _myPublicPosts.value = _myPublicPosts.value.map {
+                    if (it.id == updated.id) updated else it
+                }
+                local.forEach { prefs.removeTag(postTagKey(post.id), it) }
+            } catch (_: Exception) {
+                // keep the local copy for the next attempt
+            }
+        }
+    }
+
     suspend fun socialPostDetail(id: String) = withContext(Dispatchers.IO) { social.postDetail(id) }
 
     suspend fun socialPublicProfile(id: String): PublicProfile =
@@ -600,6 +643,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun adminOverview(): AdminOverview = withContext(Dispatchers.IO) { social.adminOverview() }
 
+    suspend fun adminMe(): SocialUser = withContext(Dispatchers.IO) { social.me().user }
+
     suspend fun adminReports(): List<AdminReport> = withContext(Dispatchers.IO) { social.adminReports() }
 
     suspend fun adminUsers(query: String): List<AdminUser> =
@@ -613,6 +658,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun adminFreeze(id: String, frozen: Boolean) = withContext(Dispatchers.IO) {
         social.freeze(id, frozen)
+    }
+
+    suspend fun adminSetPermissions(id: String, perms: List<String>) = withContext(Dispatchers.IO) {
+        social.setPermissions(id, perms)
     }
 
     suspend fun adminResolveReport(id: String) = withContext(Dispatchers.IO) {

@@ -15,9 +15,14 @@ data class SocialUser(
     val headerUrl: String?,
     val createdAt: Long,
     val board: List<BoardItem> = emptyList(),
+    val perms: List<String> = emptyList(),
 ) {
     val isStaff: Boolean get() = role == "admin" || role == "moderator"
     val isAdmin: Boolean get() = role == "admin"
+
+    /** Admin always can; a moderator only when the developer granted the flag. */
+    fun canModerate(perm: String): Boolean =
+        isAdmin || (role == "moderator" && perm in perms)
     val roleLabel: String
         get() = when (role) {
             "admin" -> "Разработчик"
@@ -57,6 +62,7 @@ data class SocialPost(
     val id: String,
     val imageUrl: String,
     val description: String,
+    val tags: List<String> = emptyList(),
     val vibeId: Int,
     val createdAt: Long,
     val author: SocialUser,
@@ -110,6 +116,33 @@ data class AdminCounts(
     val posts: Int = 0,
     val comments: Int = 0,
     val reports: Int = 0,
+    val reportsResolved: Int = 0,
+    val frozen: Int = 0,
+    val staff: Int = 0,
+    val reactions: Int = 0,
+    val usersToday: Int = 0,
+    val postsToday: Int = 0,
+    val commentsToday: Int = 0,
+    val reportsToday: Int = 0,
+    val usersWeek: Int = 0,
+    val postsWeek: Int = 0,
+    val commentsWeek: Int = 0,
+)
+
+data class AdminActivity(
+    val day: Long = 0L,
+    val posts: Int = 0,
+    val comments: Int = 0,
+    val users: Int = 0,
+)
+
+data class AdminLogEntry(
+    val id: Long = 0L,
+    val actorId: String = "",
+    val actorName: String = "",
+    val action: String = "",
+    val target: String? = null,
+    val createdAt: Long = 0L,
 )
 
 data class ServerStatus(
@@ -128,6 +161,10 @@ data class AdminOverview(
     val counts: AdminCounts,
     val role: String,
     val server: ServerStatus,
+    val activity: List<AdminActivity> = emptyList(),
+    val topUsers: List<AdminUser> = emptyList(),
+    val recent: List<AdminLogEntry> = emptyList(),
+    val perms: List<String> = emptyList(),
 )
 
 data class AdminReport(
@@ -158,6 +195,13 @@ fun JSONObject.optStringOrNull(key: String): String? {
     return value.ifBlank { null }
 }
 
+fun JSONObject.optStringList(key: String): List<String> {
+    val arr = optJSONArray(key) ?: return emptyList()
+    return (0 until arr.length()).mapNotNull { index ->
+        arr.optString(index).takeIf { it.isNotBlank() }
+    }
+}
+
 fun JSONObject.toSocialUser(base: String): SocialUser = SocialUser(
     id = optString("id"),
     name = optString("name"),
@@ -168,6 +212,7 @@ fun JSONObject.toSocialUser(base: String): SocialUser = SocialUser(
     headerUrl = optStringOrNull("header_url")?.let { absoluteMedia(base, it) },
     createdAt = optLong("created_at", 0L),
     board = ProgressStore.boardFromServer(optStringOrNull("board")),
+    perms = optStringList("perms"),
 )
 
 fun JSONObject.toReactionCounts(): ReactionCounts {
@@ -183,6 +228,7 @@ fun JSONObject.toSocialPost(base: String): SocialPost = SocialPost(
     id = optString("id"),
     imageUrl = absoluteMedia(base, optString("image_url")),
     description = optString("description"),
+    tags = optStringList("tags"),
     vibeId = optInt("vibe_id", 1),
     createdAt = optLong("created_at", 0L),
     author = optJSONObject("author")?.toSocialUser(base)

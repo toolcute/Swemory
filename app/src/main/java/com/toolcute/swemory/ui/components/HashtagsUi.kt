@@ -70,6 +70,7 @@ fun TagChipsRow(
     onTag: (String) -> Unit,
     onAdd: () -> Unit,
     onRemove: ((String) -> Unit)? = null,
+    removable: (String) -> Boolean = { true },
 ) {
     val palette = LocalSwemory.current
     FlowRow(
@@ -84,7 +85,7 @@ fun TagChipsRow(
                     .background(palette.surfaceHigh.copy(alpha = 0.5f))
                     .combinedClickable(
                         onClick = { onTag(tag) },
-                        onLongClick = if (canAdd && onRemove != null) {
+                        onLongClick = if (canAdd && onRemove != null && removable(tag)) {
                             { onRemove(tag) }
                         } else {
                             null

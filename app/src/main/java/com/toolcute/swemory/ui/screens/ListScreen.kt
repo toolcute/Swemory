@@ -78,7 +78,6 @@ fun ListScreen(
     val refreshing by viewModel.feedRefreshing.collectAsStateWithLifecycle()
     val error by viewModel.feedError.collectAsStateWithLifecycle()
     val remaining by viewModel.remainingToday.collectAsStateWithLifecycle()
-    val tagOverrides by viewModel.tags.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var openPost by remember { mutableStateOf<String?>(null) }
@@ -105,10 +104,10 @@ fun ListScreen(
         viewModel.refreshMe()
     }
 
-    val tagSpots = remember(feed, tagOverrides) {
+    val tagSpots = remember(feed) {
         val grouped = mutableMapOf<String, MutableList<SocialPost>>()
         feed.forEach { post ->
-            val tags = Hashtags.merge(post.description, tagOverrides["p:${post.id}"].orEmpty())
+            val tags = Hashtags.merge(post.description, post.tags)
             tags.forEach { tag -> grouped.getOrPut(tag) { mutableListOf() } += post }
         }
         grouped.map { (tag, posts) ->
@@ -127,9 +126,9 @@ fun ListScreen(
     }
 
     val normalizedQuery = tagInput.trim().removePrefix("#").lowercase(Locale.ROOT)
-    val filtered = remember(feed, tagOverrides, normalizedQuery, activeTag, uiLang) {
+    val filtered = remember(feed, normalizedQuery, activeTag, uiLang) {
         feed.filter { post ->
-            val tags = Hashtags.merge(post.description, tagOverrides["p:${post.id}"].orEmpty())
+            val tags = Hashtags.merge(post.description, post.tags)
             val vibe = vibeNameFor(uiLang, post.vibeId).lowercase(Locale.ROOT)
             val author = (post.author.name + " " + post.author.id).lowercase(Locale.ROOT)
             val text = post.description.lowercase(Locale.ROOT)
