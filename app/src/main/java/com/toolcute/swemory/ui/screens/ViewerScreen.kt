@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -348,15 +349,28 @@ fun ViewerScreen(
             KeyValueRow(tr("Удаления", "Deletions", "削除"), "${deletion.remaining} из ${deletion.limit} на этой неделе")
             Spacer(Modifier.height(10.dp))
             if (deletion.remaining > 0) {
-                Text(
-                    "Удалить воспоминание · осталось ${deletion.remaining} на этой неделе",
-                    color = palette.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(12.dp)
-                        .clickable { confirmDelete = true },
-                )
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(palette.surfaceHigh.copy(alpha = 0.5f))
+                        .clickable { confirmDelete = true }
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(SwemoryIcons.Delete, contentDescription = null, tint = palette.accent, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.size(5.dp))
+                    Text(
+                        tr("Удалить воспоминание", "Delete this memory", "この思い出を削除"),
+                        color = palette.accent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        " · ${deletion.remaining}/${deletion.limit}",
+                        color = palette.muted,
+                        fontSize = 9.sp,
+                    )
+                }
             } else {
                 Row(
                     modifier = Modifier

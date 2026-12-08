@@ -88,6 +88,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val progress: StateFlow<ProgressState> = prefs.progress
     val trinkets: StateFlow<TrinketState> = prefs.trinkets
     val tasks: StateFlow<TaskState> = prefs.tasks
+    val tags: StateFlow<Map<String, Set<String>>> = prefs.tags
     val deletion: StateFlow<com.toolcute.swemory.data.DeletionState> = prefs.deletion
     val account = prefs.account
     val social: SocialRepository = container.social
@@ -111,8 +112,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _publishRequest = MutableStateFlow<PublishRequest?>(null)
     val publishRequest: StateFlow<PublishRequest?> = _publishRequest.asStateFlow()
 
+    private val _pendingTagSearch = MutableStateFlow<String?>(null)
+    val pendingTagSearch: StateFlow<String?> = _pendingTagSearch.asStateFlow()
+
     private val _headerCapture = MutableStateFlow(false)
     val headerCapture: StateFlow<Boolean> = _headerCapture.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            memories.collect { list ->
+                if (list.isNotEmpty()) {
+                    prefs.syncRetroactiveTasks(
+                        hasMemories = true,
+                        vibes = emptySet(),
+                        hasLocation = false,
+                        hasQuestion = false,
+                    )
+                }
+            }
+        }
+    }
 
     val updateSnoozeUntil: Long get() = prefs.updateSnoozeUntil
 
@@ -180,6 +199,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onFriendCommentSeen() {
         prefs.onFriendCommentSeen()
+    }
+
+    fun memoryTagKey(id: Long): String = "m:$id"
+
+    fun postTagKey(id: String): String = "p:$id"
+
+    fun tagsFor(key: String): List<String> = prefs.tagsFor(key)
+
+    fun addTag(key: String, raw: String): Boolean = prefs.addTag(key, raw)
+
+    fun removeTag(key: String, raw: String) = prefs.removeTag(key, raw)
+
+    fun requestTagSearch(tag: String) {
+        _pendingTagSearch.value = tag
+    }
+
+    fun consumeTagSearch(): String? {
+        val value = _pendingTagSearch.value
+        _pendingTagSearch.value = null
+        return value
+    }
+
+    fun refreshRetroactiveTasks() {
+        val mine = _myPublicPosts.value
+        prefs.syncRetroactiveTasks(
+            hasMemories = memories.value.isNotEmpty(),
+            vibes = mine.map { it.vibeId }.toSet(),
+            hasLocation = mine.any { it.location.mode != "hidden" },
+            hasQuestion = mine.any { it.description.contains('?') },
+        )
     }
 
     private fun syncBoard() {
@@ -436,7 +485,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val profile = social.publicProfile(id)
-                if (prefs.account.value.activeSpaceKey == space) _myPublicPosts.value = profile.posts
+                if (prefs.account.value.activeSpaceKey == space) {
+                    _myPublicPosts.value = profile.posts
+                    refreshRetroactiveTasks()
+                }
             } catch (_: Exception) {
             }
         }

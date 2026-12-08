@@ -441,6 +441,12 @@ object SwemoryIcons {
         else -> Sunrise
     }
 
+    // A magnifier for hashtag and feed search.
+    val Search: ImageVector = icon("Search") {
+        stroke("M4.4,10.8 A6.4,6.4 0 1 0 17.2,10.8 A6.4,6.4 0 1 0 4.4,10.8 Z", 2f)
+        stroke("M15.4,15.4 L20.2,20.2", 2.2f)
+    }
+
     val Star: ImageVector = icon("Star") {
         fill("M12,2.6 L14.9,8.7 L21.5,9.5 L16.6,14.2 L18,20.8 L12,17.5 L6,20.8 L7.4,14.2 L2.5,9.5 L9.1,8.7 Z")
     }

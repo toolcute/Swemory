@@ -109,6 +109,9 @@ class Prefs(context: Context) {
     private val _tasks = MutableStateFlow(readTasks())
     val tasks: StateFlow<TaskState> = _tasks.asStateFlow()
 
+    private val _tags = MutableStateFlow(readTags())
+    val tags: StateFlow<Map<String, Set<String>>> = _tags.asStateFlow()
+
     private val _deletion = MutableStateFlow(readDeletionState())
     val deletion: StateFlow<DeletionState> = _deletion.asStateFlow()
 
@@ -316,6 +319,7 @@ class Prefs(context: Context) {
         _progress.value = readProgress()
         _trinkets.value = readTrinkets()
         _tasks.value = readTasks()
+        _tags.value = readTags()
         _deletion.value = readDeletionState()
     }
 
@@ -338,6 +342,7 @@ class Prefs(context: Context) {
             .put("coins_cents", prefs.getLong("coins_cents", 0L))
             .put("trinkets", prefs.getString("trinkets_json", "") ?: "")
             .put("tasks", prefs.getString("tasks_json", "") ?: "")
+            .put("tags", prefs.getString("tags_json", "") ?: "")
             .put("delete_week_key", prefs.getString("delete_week_key", "") ?: "")
             .put("delete_week_count", prefs.getInt("delete_week_count", 0))
         prefs.edit().putString("snapshot_$space", o.toString()).apply()
@@ -369,6 +374,7 @@ class Prefs(context: Context) {
             .putLong("coins_cents", o.optLong("coins_cents", 0L))
             .putString("trinkets_json", o.optString("trinkets", ""))
             .putString("tasks_json", o.optString("tasks", ""))
+            .putString("tags_json", o.optString("tags", ""))
             .putString("delete_week_key", o.optString("delete_week_key").ifBlank { currentWeekKey() })
             .putInt("delete_week_count", o.optInt("delete_week_count", 0))
             .putString("active_space", space)
@@ -402,6 +408,7 @@ class Prefs(context: Context) {
             .putLong("coins_cents", 0L)
             .remove("trinkets_json")
             .remove("tasks_json")
+            .remove("tags_json")
             .putString("delete_week_key", currentWeekKey())
             .putInt("delete_week_count", 0)
             .putString("active_space", space)
@@ -465,6 +472,9 @@ class Prefs(context: Context) {
 
     private fun readTasks(): TaskState =
         ProgressStore.tasksFromJson(prefs.getString("tasks_json", null))
+
+    private fun readTags(): Map<String, Set<String>> =
+        ProgressStore.tagsFromJson(prefs.getString("tags_json", null))
 
     fun setTheme(id: Int) = updateSettings { copy(themeId = id) }
 
@@ -1007,6 +1017,62 @@ class Prefs(context: Context) {
         prefs.edit().putString("tasks_json", ProgressStore.tasksToJson(state)).apply()
         _tasks.value = state
         saveSnapshot(_account.value.activeSpaceKey)
+    }
+
+    fun tagsFor(key: String): List<String> = _tags.value[key].orEmpty().sorted()
+
+    fun addTag(key: String, raw: String): Boolean {
+        val tag = Hashtags.clean(raw) ?: return false
+        val current = _tags.value
+        val existing = current[key].orEmpty()
+        if (tag in existing) return true
+        if (existing.size >= 6) return false
+        val next = current.toMutableMap()
+        next[key] = existing + tag
+        saveTags(next)
+        return true
+    }
+
+    fun removeTag(key: String, raw: String) {
+        val tag = Hashtags.clean(raw) ?: return
+        val current = _tags.value
+        val existing = current[key].orEmpty()
+        if (tag !in existing) return
+        val next = current.toMutableMap()
+        val left = existing - tag
+        if (left.isEmpty()) next.remove(key) else next[key] = left
+        saveTags(next)
+    }
+
+    private fun saveTags(tags: Map<String, Set<String>>) {
+        prefs.edit().putString("tags_json", ProgressStore.tagsToJson(tags)).apply()
+        _tags.value = tags
+        saveSnapshot(_account.value.activeSpaceKey)
+    }
+
+    /**
+     * Counts activity that happened before the task system arrived. Only
+     * permanent tasks are restored; they still have to be claimed by hand.
+     */
+    fun syncRetroactiveTasks(
+        hasMemories: Boolean,
+        vibes: Set<Int>,
+        hasLocation: Boolean,
+        hasQuestion: Boolean,
+    ) {
+        val current = _tasks.value.normalized()
+        val marks = mutableSetOf<String>()
+        if (hasMemories) marks += "first_memory"
+        if (1 in vibes) marks += "post_calm"
+        if (7 in vibes) marks += "post_spicy"
+        if (2 in vibes) marks += "post_warm"
+        if (5 in vibes) marks += "post_dreamy"
+        if (8 in vibes) marks += "post_quiet"
+        if (hasLocation) marks += "post_location"
+        if (hasQuestion) marks += "question_text"
+        val added = marks - current.specialDone
+        if (added.isEmpty()) return
+        saveTasks(current.copy(specialDone = current.specialDone + added))
     }
 
     fun recordCounter(key: String, amount: Int = 1) {

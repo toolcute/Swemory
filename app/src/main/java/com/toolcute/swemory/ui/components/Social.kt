@@ -76,6 +76,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.toolcute.swemory.data.Hashtags
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.data.social.PostDetail
@@ -89,6 +90,7 @@ import com.toolcute.swemory.ui.i18n.AppLang
 import com.toolcute.swemory.ui.i18n.LocalLang
 import com.toolcute.swemory.ui.i18n.localeFor
 import com.toolcute.swemory.ui.i18n.vibeName
+import com.toolcute.swemory.ui.i18n.vibeNameFor
 import com.toolcute.swemory.ui.i18n.tr
 import com.toolcute.swemory.ui.i18n.trFor
 import com.toolcute.swemory.ui.icons.SwemoryIcons
@@ -401,10 +403,12 @@ fun PostDetailDialog(
     viewModel: MainViewModel,
     onDismiss: () -> Unit,
     onOpenAuthor: (String) -> Unit,
+    onTagSearch: ((String) -> Unit)? = null,
 ) {
     val uiLang = LocalLang.current
     val palette = LocalSwemory.current
     val account by viewModel.account.collectAsStateWithLifecycle()
+    val tagOverrides by viewModel.tags.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val translator = remember { TranslationService() }
     val langCode = LocalLang.current.code
@@ -421,6 +425,7 @@ fun PostDetailDialog(
     var translatedDescription by remember { mutableStateOf<String?>(null) }
     var translatedComments by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var locationDialog by remember { mutableStateOf(false) }
+    var showTagAdd by remember { mutableStateOf(false) }
 
     suspend fun reload() {
         runCatching { viewModel.socialPostDetail(postId) }
@@ -441,13 +446,14 @@ fun PostDetailDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Box(Modifier.fillMaxSize().background(palette.bg)) {
             Column(Modifier.fillMaxSize()) {
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .statusBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -545,6 +551,23 @@ fun PostDetailDialog(
                                 },
                             )
                             Spacer(Modifier.height(8.dp))
+                        }
+                        val postTags = Hashtags.merge(
+                            item.description,
+                            tagOverrides[viewModel.postTagKey(item.id)].orEmpty(),
+                        )
+                        val isOwner = account.userId != null && account.userId == item.author.id
+                        if (postTags.isNotEmpty() || isOwner) {
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                TagChipsRow(
+                                    tags = postTags,
+                                    canAdd = isOwner,
+                                    onTag = { tag -> onTagSearch?.invoke(tag) },
+                                    onAdd = { showTagAdd = true },
+                                    onRemove = { tag -> viewModel.removeTag(viewModel.postTagKey(item.id), tag) },
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
                         }
                         if (item.location.canManage && !item.location.visible && item.location.realLat != null) {
                             Row(
@@ -655,9 +678,10 @@ fun PostDetailDialog(
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
                                 .background(palette.surface)
-                                .padding(14.dp),
+                                .navigationBarsPadding()
+                                .padding(bottom = 34.dp)
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -738,6 +762,12 @@ fun PostDetailDialog(
             onUpdated = { scope.launch { reload() } },
         )
     }
+    if (showTagAdd && detail != null) {
+        TagAddDialog(
+            onDismiss = { showTagAdd = false },
+            onAdd = { raw -> viewModel.addTag(viewModel.postTagKey(postId), raw) },
+        )
+    }
     if (actionMessage != null) {
         SwemoryDialog(onDismiss = { actionMessage = null }, title = "Swemory", subtitle = null) {
             Text(actionMessage!!, color = palette.text, style = MaterialTheme.typography.bodyMedium)
@@ -786,7 +816,7 @@ private fun CommentComposer(
     val navBottom = WindowInsets.navigationBars.getBottom(density)
     val imeBottom = WindowInsets.ime.getBottom(density)
     val bottomPadding = with(density) {
-        maxOf(navBottom, imeBottom, 44.dp.roundToPx()).toDp() + 12.dp
+        maxOf(navBottom, imeBottom, 56.dp.roundToPx()).toDp() + 14.dp
     }
     Column(
         Modifier
@@ -914,18 +944,23 @@ fun AuthorProfileDialog(
             EmptyState(trFor(uiLang, "Не нашлось", "Not found", "見つかりません"), "", icon = SwemoryIcons.Person)
         } else {
             val user = profile!!.user
-            Box(
-                Modifier.fillMaxWidth().height(118.dp).clip(RoundedCornerShape(22.dp)).background(palette.surfaceHigh),
-            ) {
-                if (!user.headerUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = user.headerUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(palette.accentSoft, palette.surfaceHigh))))
+            Box(Modifier.fillMaxWidth().height(118.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(palette.surfaceHigh),
+                ) {
+                    if (!user.headerUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = user.headerUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(palette.accentSoft, palette.surfaceHigh))))
+                    }
                 }
                 SocialAvatar(user, 66.dp, Modifier.align(Alignment.BottomStart).padding(start = 12.dp).offset(y = 22.dp))
             }
@@ -1203,7 +1238,6 @@ fun PublishDialog(
     var pickedLat by remember { mutableStateOf<Double?>(null) }
     var pickedLon by remember { mutableStateOf<Double?>(null) }
     var showPicker by remember { mutableStateOf(false) }
-
     if (!account.isRegistered) {
         SwemoryDialog(
             onDismiss = onDismiss,
@@ -1308,7 +1342,7 @@ fun PublishDialog(
                     Box {
                         if (description.isEmpty()) {
                             Text(
-                                trFor(uiLang, "До 92 символов о моменте…", "Up to 92 characters…", "思い出を92文字まで…"),
+                                trFor(uiLang, "До 92 символов. Добавь #теги через решётку…", "Up to 92 characters. Add #tags with a dash…", "92文字まで。#タグもどうぞ…"),
                                 color = palette.muted,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -1326,6 +1360,7 @@ fun PublishDialog(
                     fontSize = 9.sp,
                 )
             }
+
 
             if (selected!!.lat != null && selected!!.lon != null) {
                 Spacer(Modifier.height(12.dp))

@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -213,10 +214,12 @@ fun SwemoryRoot(viewModel: MainViewModel) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(150.dp)
+                    .height(170.dp)
                     .background(
                         Brush.verticalGradient(
-                            listOf(palette.bg.copy(alpha = 0f), palette.bg.copy(alpha = 0.85f), palette.bg),
+                            0f to Color.Transparent,
+                            0.55f to palette.bg.copy(alpha = 0.55f),
+                            1f to palette.bg.copy(alpha = 0.92f),
                         ),
                     ),
             )

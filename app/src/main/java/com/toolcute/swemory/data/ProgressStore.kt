@@ -110,6 +110,31 @@ object ProgressStore {
         ).normalized()
     }
 
+    fun tagsToJson(tags: Map<String, Set<String>>): String {
+        val root = JSONObject()
+        tags.forEach { (key, values) ->
+            if (key.isBlank() || values.isEmpty()) return@forEach
+            val arr = JSONArray()
+            values.forEach { arr.put(it) }
+            root.put(key, arr)
+        }
+        return root.toString()
+    }
+
+    fun tagsFromJson(raw: String?): Map<String, Set<String>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return emptyMap()
+        val out = mutableMapOf<String, Set<String>>()
+        root.keys().forEach { key ->
+            val arr = root.optJSONArray(key) ?: return@forEach
+            val values = (0 until arr.length())
+                .mapNotNull { Hashtags.clean(arr.optString(it)) }
+                .toSet()
+            if (values.isNotEmpty()) out[key] = values
+        }
+        return out
+    }
+
     fun boardToJson(items: List<BoardItem>): String {
         val arr = JSONArray()
         items.forEach { item ->

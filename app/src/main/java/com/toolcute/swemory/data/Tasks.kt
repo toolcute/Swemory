@@ -51,10 +51,13 @@ data class TaskState(
         return out
     }
 
-    fun progress(task: TaskDef): Int = when (task.period) {
-        TaskPeriod.DAILY -> dailyCounts[task.counterKey].orZero()
-        TaskPeriod.WEEKLY -> weeklyCounts[task.counterKey].orZero()
-        TaskPeriod.SPECIAL -> if (task.id in specialDone) task.target else 0
+    fun progress(task: TaskDef): Int {
+        val raw = when (task.period) {
+            TaskPeriod.DAILY -> dailyCounts[task.counterKey].orZero()
+            TaskPeriod.WEEKLY -> weeklyCounts[task.counterKey].orZero()
+            TaskPeriod.SPECIAL -> if (task.id in specialDone) task.target else 0
+        }
+        return raw.coerceAtMost(task.target)
     }
 
     fun done(task: TaskDef): Boolean = progress(task) >= task.target
@@ -72,9 +75,9 @@ object Tasks {
     val daily = listOf(
         TaskDef(
             "daily_photo", TaskPeriod.DAILY,
-            "Снять 2 воспоминания", "Take 2 memories", "思い出を2枚撮る",
-            "Два новых кадра в MemoryCam", "Two new shots in MemoryCam", "MemoryCamで新しい写真を2枚",
-            counterKey = "photos", target = 2, xp = 10, coinsCents = 1200,
+            "Снять 3 воспоминания", "Take 3 memories", "思い出を3枚撮る",
+            "Три новых кадра в MemoryCam", "Three new shots in MemoryCam", "MemoryCamで新しい写真を3枚",
+            counterKey = "photos", target = 3, xp = 12, coinsCents = 1000,
         ),
         TaskDef(
             "daily_comment", TaskPeriod.DAILY,
@@ -99,15 +102,15 @@ object Tasks {
     val weekly = listOf(
         TaskDef(
             "weekly_photo", TaskPeriod.WEEKLY,
-            "Снять 30 воспоминаний", "Take 30 memories", "思い出を30枚撮る",
-            "Тридцать новых кадров за неделю", "Thirty new shots in a week", "1週間に30枚の新しい写真",
-            counterKey = "photos", target = 30, xp = 100, coinsCents = 5000, trinketId = 131,
+            "Снять 40 воспоминаний", "Take 40 memories", "思い出を40枚撮る",
+            "Сорок новых кадров за неделю", "Forty new shots in a week", "1週間に40枚の新しい写真",
+            counterKey = "photos", target = 40, xp = 120, coinsCents = 5000, trinketId = 131,
         ),
         TaskDef(
             "weekly_publish", TaskPeriod.WEEKLY,
-            "Выложить 5 воспоминаний", "Publish 5 memories", "思い出を5件投稿する",
-            "Пять постов в Memory List за неделю", "Five posts in Memory List in a week", "1週間にMemory Listへ5件投稿",
-            counterKey = "posts", target = 5, xp = 100, coinsCents = 5000, trinketId = 56,
+            "Выложить 7 воспоминаний", "Publish 7 memories", "思い出を7件投稿する",
+            "Семь постов в Memory List за неделю", "Seven posts in Memory List in a week", "1週間にMemory Listへ7件投稿",
+            counterKey = "posts", target = 7, xp = 120, coinsCents = 5000, trinketId = 56,
         ),
     )
 

@@ -88,11 +88,15 @@ import kotlinx.coroutines.delay
 private enum class ShopScreen { Main, Tasks, Book }
 
 @Composable
-fun ShopDialog(viewModel: MainViewModel, onDismiss: () -> Unit) {
+fun ShopDialog(
+    viewModel: MainViewModel,
+    onDismiss: () -> Unit,
+    startInTasks: Boolean = false,
+) {
     val palette = LocalSwemory.current
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val trinkets by viewModel.trinkets.collectAsStateWithLifecycle()
-    var screen by remember { mutableStateOf(ShopScreen.Main) }
+    var screen by remember { mutableStateOf(if (startInTasks) ShopScreen.Tasks else ShopScreen.Main) }
 
     Dialog(
         onDismissRequest = onDismiss,
