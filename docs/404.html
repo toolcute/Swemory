@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 — Swemory</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#17100c">
+  <link rel="icon" href="assets/img/icon-192.png" sizes="192x192">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>
+    .lost {
+      display: grid;
+      min-height: 100vh;
+      place-items: center;
+      padding: 120px 24px 80px;
+      text-align: center;
+    }
+    .lost__inner { max-width: 560px; }
+    .lost__code {
+      color: transparent;
+      font-size: clamp(6rem, 24vw, 12rem);
+      font-weight: 900;
+      line-height: 0.8;
+      letter-spacing: -0.08em;
+      -webkit-text-stroke: 1px rgba(242, 180, 142, 0.32);
+    }
+    .lost h1 {
+      margin-top: 18px;
+      font-size: clamp(1.9rem, 5vw, 3rem);
+      line-height: 1.05;
+    }
+    .lost p {
+      margin: 18px auto 0;
+      max-width: 420px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+    .lost__actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .lost .brand { justify-content: center; margin-bottom: 40px; }
+  </style>
+</head>
+<body>
+  <main class="lost">
+    <div class="lost__inner">
+      <div class="brand">
+        <img class="brand__icon" src="assets/img/icon.png" width="44" height="44" alt="">
+        <span class="brand__text"><strong>Swemory</strong><small>Sweet Memory</small></span>
+      </div>
+      <div class="lost__code" aria-hidden="true">404</div>
+      <h1>Этот кадр<br><span class="accent">не сохранился.</span></h1>
+      <p>Страница потерялась где-то между воспоминаниями. Зато приложение на месте.</p>
+      <div class="lost__actions">
+        <a class="btn btn--primary" href="./">На главную</a>
+        <a class="btn btn--ghost" href="download/Swemory-1.8.1.apk" download="Swemory-1.8.1.apk">Скачать APK</a>
+      </div>
+    </div>
+  </main>
+
+  <div class="camera-overlay" aria-hidden="true">
+    <span class="camera-overlay__grain"></span>
+    <span class="camera-overlay__scan"></span>
+    <span class="camera-overlay__vignette"></span>
+    <span class="camera-overlay__flicker"></span>
+    <span class="camera-overlay__scratch"></span>
+  </div>
+</body>
+</html>
