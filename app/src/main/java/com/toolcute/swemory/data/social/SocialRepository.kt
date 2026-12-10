@@ -40,7 +40,13 @@ class SocialRepository(private val prefs: Prefs) {
         val result = api.get("/api/me")
         val user = result.json.optJSONObject("user")?.toSocialUser(result.base)
             ?: throw SocialException("bad_response", 0)
-        MeResult(user, result.json.optInt("remaining_today", 0), result.node)
+        MeResult(
+            user,
+            result.json.optInt("remaining_today", 0),
+            result.node,
+            result.json.optInt("likes_total", 0),
+            result.json.optString("trinkets"),
+        )
     }
 
     suspend fun feed(limit: Int = 30, before: Long? = null): FeedPage = withContext(Dispatchers.IO) {
@@ -184,6 +190,30 @@ class SocialRepository(private val prefs: Prefs) {
         val result = api.patchJson("/api/me", JSONObject().put("name", name))
         result.json.optJSONObject("user")?.toSocialUser(result.base)
             ?: throw SocialException("bad_response", 0)
+    }
+
+    suspend fun updateMusic(track: ProfileMusic?): SocialUser = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+        if (track == null) {
+            body.put("id", "")
+        } else {
+            body.put("id", track.id)
+            body.put("title", track.title)
+            body.put("artist", track.artist)
+            body.put("url", track.url)
+            body.put("page_url", track.pageUrl)
+            body.put("license", track.license)
+            body.put("artwork_url", track.artworkUrl)
+            body.put("source", track.source)
+        }
+        val result = api.postJson("/api/me/music", body)
+        result.json.optJSONObject("user")?.toSocialUser(result.base)
+            ?: throw SocialException("bad_response", 0)
+    }
+
+    suspend fun updateTrinkets(json: String) = withContext(Dispatchers.IO) {
+        api.postJson("/api/me/trinkets", JSONObject().put("trinkets", json))
+        Unit
     }
 
     suspend fun uploadAvatar(bytes: ByteArray): SocialUser = withContext(Dispatchers.IO) {

@@ -16,6 +16,8 @@ data class SocialUser(
     val createdAt: Long,
     val board: List<BoardItem> = emptyList(),
     val perms: List<String> = emptyList(),
+    val likes500: Boolean = false,
+    val music: ProfileMusic? = null,
 ) {
     val isStaff: Boolean get() = role == "admin" || role == "moderator"
     val isAdmin: Boolean get() = role == "admin"
@@ -32,6 +34,18 @@ data class SocialUser(
         }
     val isStar: Boolean get() = role == "star"
 }
+
+data class ProfileMusic(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val url: String,
+    val pageUrl: String = "",
+    val license: String = "",
+    val duration: String = "",
+    val artworkUrl: String = "",
+    val source: String = "",
+)
 
 data class PostLocation(
     val mode: String = "hidden",
@@ -104,6 +118,8 @@ data class MeResult(
     val user: SocialUser,
     val remainingToday: Int,
     val node: String,
+    val likesTotal: Int = 0,
+    val trinkets: String = "",
 )
 
 data class PublicProfile(
@@ -213,7 +229,24 @@ fun JSONObject.toSocialUser(base: String): SocialUser = SocialUser(
     createdAt = optLong("created_at", 0L),
     board = ProgressStore.boardFromServer(optStringOrNull("board")),
     perms = optStringList("perms"),
+    likes500 = optBoolean("likes500", false),
+    music = optJSONObject("music")?.toProfileMusic(),
 )
+
+fun JSONObject.toProfileMusic(): ProfileMusic? {
+    val id = optString("id").takeIf { it.isNotBlank() } ?: return null
+    return ProfileMusic(
+        id = id,
+        title = optString("title"),
+        artist = optString("artist"),
+        url = optString("url"),
+        pageUrl = optString("page_url"),
+        license = optString("license"),
+        duration = optString("duration"),
+        artworkUrl = optString("artwork_url"),
+        source = optString("source"),
+    )
+}
 
 fun JSONObject.toReactionCounts(): ReactionCounts {
     val r = optJSONObject("reactions") ?: JSONObject()

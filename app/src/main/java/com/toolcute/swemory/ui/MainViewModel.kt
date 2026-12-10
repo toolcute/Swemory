@@ -9,6 +9,7 @@ import com.toolcute.swemory.SwemoryApp
 import com.toolcute.swemory.data.AppSettings
 import com.toolcute.swemory.data.Hashtags
 import com.toolcute.swemory.data.MemoryEntity
+import com.toolcute.swemory.data.ProgressStore
 import com.toolcute.swemory.data.Trinkets
 import com.toolcute.swemory.data.TrinketState
 import com.toolcute.swemory.data.ProgressState
@@ -19,6 +20,8 @@ import com.toolcute.swemory.data.social.AdminReport
 import com.toolcute.swemory.data.social.AdminUser
 import com.toolcute.swemory.data.social.AuthResult
 import com.toolcute.swemory.data.social.FeedPage
+import com.toolcute.swemory.data.social.MusicCatalog
+import com.toolcute.swemory.data.social.ProfileMusic
 import com.toolcute.swemory.data.social.PublicProfile
 import com.toolcute.swemory.data.social.ReactionCounts
 import com.toolcute.swemory.data.social.SocialComment
@@ -31,10 +34,12 @@ import com.toolcute.swemory.image.AvatarStore
 import com.toolcute.swemory.image.VibeProcessor
 import com.toolcute.swemory.util.LocationHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +53,8 @@ import java.util.Random
 import kotlin.math.roundToInt
 
 data class PublishRequest(val memoryId: Long? = null)
+
+private const val FEED_PAGE_LIMIT = 30
 
 data class TopStat(val label: String, val percent: Int, val count: Int)
 
@@ -96,6 +103,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _feed = MutableStateFlow<List<SocialPost>>(emptyList())
     val feed: StateFlow<List<SocialPost>> = _feed.asStateFlow()
+    private var feedCursor: Long = 0L
+    private var feedHasEnded: Boolean = false
+    private val _feedEndedState = MutableStateFlow(false)
+    val feedEnded: StateFlow<Boolean> = _feedEndedState.asStateFlow()
+    private val _mySocialUser = MutableStateFlow<SocialUser?>(null)
+    val mySocialUser: StateFlow<SocialUser?> = _mySocialUser.asStateFlow()
+    private val _myLikesTotal = MutableStateFlow(0)
+    val myLikesTotal: StateFlow<Int> = _myLikesTotal.asStateFlow()
     private val _feedLoading = MutableStateFlow(false)
     val feedLoading: StateFlow<Boolean> = _feedLoading.asStateFlow()
     private val _feedRefreshing = MutableStateFlow(false)
@@ -119,6 +134,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _headerCapture = MutableStateFlow(false)
     val headerCapture: StateFlow<Boolean> = _headerCapture.asStateFlow()
 
+    private var trinketsSyncReady = false
+    private var trinketsSyncUser: String? = null
+    private var lastUploadedTrinkets: String = ""
+
     init {
         viewModelScope.launch {
             memories.collect { list ->
@@ -130,6 +149,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         hasQuestion = false,
                     )
                 }
+            }
+        }
+        viewModelScope.launch {
+            prefs.trinkets.collectLatest { state ->
+                if (!trinketsSyncReady) return@collectLatest
+                val json = ProgressStore.trinketsToJson(state)
+                if (json == lastUploadedTrinkets) return@collectLatest
+                delay(700)
+                runCatching { social.updateTrinkets(json) }
+                    .onSuccess { lastUploadedTrinkets = json }
             }
         }
     }
@@ -243,6 +272,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (prefs.switchAccount(index)) {
             _feed.value = emptyList()
             _myPublicPosts.value = emptyList()
+            _mySocialUser.value = null
+            _myLikesTotal.value = 0
+            feedCursor = 0L
+            feedHasEnded = false
+            _feedEndedState.value = false
+            trinketsSyncReady = false
+            trinketsSyncUser = null
+            lastUploadedTrinkets = ""
             refreshMe()
             refreshFeed()
             refreshMyPublicPosts()
@@ -253,6 +290,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.removeAccount(index)
         _feed.value = emptyList()
         _myPublicPosts.value = emptyList()
+        _mySocialUser.value = null
+        _myLikesTotal.value = 0
+        feedCursor = 0L
+        feedHasEnded = false
+        _feedEndedState.value = false
+        trinketsSyncReady = false
+        trinketsSyncUser = null
+        lastUploadedTrinkets = ""
         refreshFeed()
         refreshMyPublicPosts()
     }
@@ -404,7 +449,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (showSpinner && _feed.value.isEmpty()) _feedLoading.value = true else _feedRefreshing.value = true
             try {
-                val page = social.feed(limit = 30)
+                val page = social.feed(limit = FEED_PAGE_LIMIT)
                 if (prefs.account.value.activeSpaceKey == space) applyFeedPage(page, append = false)
                 _feedError.value = null
             } catch (e: SocialException) {
@@ -419,13 +464,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadMoreFeed() {
-        val last = _feed.value.lastOrNull() ?: return
-        if (_feedLoading.value || _feedRefreshing.value) return
+        if (feedHasEnded || _feedLoading.value || _feedRefreshing.value) return
+        if (prefs.account.value.activeSpaceKey.isBlank()) return
+        val before = feedCursor
+        if (before <= 0L) return
         val space = prefs.account.value.activeSpaceKey
         viewModelScope.launch {
             _feedRefreshing.value = true
             try {
-                val page = social.feed(limit = 30, before = last.createdAt)
+                val page = social.feed(limit = FEED_PAGE_LIMIT, before = before)
                 if (prefs.account.value.activeSpaceKey == space) applyFeedPage(page, append = true)
             } catch (_: Exception) {
             } finally {
@@ -437,13 +484,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun applyFeedPage(page: FeedPage, append: Boolean) {
         _feedNode.value = page.node
         _remainingToday.value = page.remainingToday
-        _feed.value = if (append) {
-            val known = _feed.value.map { it.id }.toSet()
+        val known = if (append) _feed.value.map { it.id }.toSet() else emptySet()
+        val merged = if (append) {
             _feed.value + page.posts.filter { it.id !in known }
         } else {
             page.posts
         }
+        val added = merged.size - (if (append) _feed.value.size else 0)
+        feedCursor = merged.minOfOrNull { it.createdAt } ?: 0L
+        feedHasEnded = page.posts.size < FEED_PAGE_LIMIT || (append && added <= 0)
+        _feedEndedState.value = feedHasEnded
+        _feed.value = smartFeedOrder(merged)
         page.me?.let { me ->
+            _mySocialUser.value = me
             prefs.updateServerProfile(
                 name = me.name,
                 role = me.role,
@@ -458,6 +511,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Keeps fresh posts first but avoids runs of the same author. A small
+     * engagement bonus works only inside the newest window, so old viral posts
+     * cannot push new memories out of the feed.
+     */
+    private fun smartFeedOrder(posts: List<SocialPost>): List<SocialPost> {
+        if (posts.size < 3) return posts
+        val remaining = posts.toMutableList()
+        val out = ArrayList<SocialPost>(posts.size)
+        var lastAuthor: String? = null
+        while (remaining.isNotEmpty()) {
+            val window = remaining.sortedByDescending { it.createdAt }.take(8)
+            val freshAuthors = window.filter { !it.author.id.equals(lastAuthor, ignoreCase = true) }
+            val candidates = if (freshAuthors.isNotEmpty()) freshAuthors else window
+            val pick = candidates.maxWithOrNull(
+                compareBy<SocialPost> {
+                    it.createdAt + minOf(it.reactions.heart, 25) * 60_000L
+                },
+            ) ?: candidates.first()
+            out += pick
+            remaining.remove(pick)
+            lastAuthor = pick.author.id
+        }
+        return out
+    }
+
+    private suspend fun syncPrivateTrinkets(serverJson: String, publicBoard: List<com.toolcute.swemory.data.BoardItem>) {
+        val userId = prefs.account.value.userId ?: return
+        if (trinketsSyncReady && trinketsSyncUser == userId) return
+        val merged = prefs.mergeTrinketsFromServer(serverJson, publicBoard)
+        trinketsSyncUser = userId
+        trinketsSyncReady = true
+        runCatching { social.updateTrinkets(merged) }
+            .onSuccess { lastUploadedTrinkets = merged }
+    }
+
     fun refreshMe() {
         if (!prefs.account.value.isRegistered) return
         val space = prefs.account.value.activeSpaceKey
@@ -467,6 +556,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (prefs.account.value.activeSpaceKey != space) return@launch
                 _remainingToday.value = me.remainingToday
                 _feedNode.value = me.node
+                _mySocialUser.value = me.user
+                _myLikesTotal.value = me.likesTotal
                 prefs.updateServerProfile(
                     name = me.user.name,
                     role = me.user.role,
@@ -475,6 +566,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     avatarUrl = me.user.avatarUrl,
                     headerUrl = me.user.headerUrl,
                 )
+                syncPrivateTrinkets(me.trinkets, me.user.board)
             } catch (e: SocialException) {
                 if (e.status == 401) prefs.clearServerSession()
             } catch (_: Exception) {
@@ -607,15 +699,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-    suspend fun socialComment(postId: String, text: String): SocialComment =
-        withContext(Dispatchers.IO) {
-            val comment = social.comment(postId, text)
-            _feed.value = _feed.value.map {
-                if (it.id == postId) it.copy(comments = it.comments + 1) else it
-            }
+    suspend fun socialComment(postId: String, text: String): SocialComment {
+        _feed.value = _feed.value.map {
+            if (it.id == postId) it.copy(comments = it.comments + 1) else it
+        }
+        return try {
+            val comment = withContext(Dispatchers.IO) { social.comment(postId, text) }
             prefs.onCommentWritten(text)
             comment
+        } catch (e: Exception) {
+            _feed.value = _feed.value.map {
+                if (it.id == postId) it.copy(comments = (it.comments - 1).coerceAtLeast(0)) else it
+            }
+            throw e
         }
+    }
 
     suspend fun socialDeleteComment(commentId: String) = withContext(Dispatchers.IO) {
         social.deleteComment(commentId)
@@ -627,15 +725,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _myPublicPosts.value = _myPublicPosts.value.filterNot { it.id == postId }
     }
 
-    suspend fun socialReact(postId: String, kind: String): Pair<ReactionCounts, String?> =
-        withContext(Dispatchers.IO) {
-            val result = social.react(postId, kind)
+    suspend fun socialReact(postId: String, kind: String): Pair<ReactionCounts, String?> {
+        val before = _feed.value.firstOrNull { it.id == postId }
+        val beforeMine = _myPublicPosts.value.firstOrNull { it.id == postId }
+        fun optimistic(post: SocialPost): SocialPost {
+            val current = post.myReaction
+            val next = if (current == kind) null else kind
+            var heart = post.reactions.heart
+            var broken = post.reactions.broken
+            if (current == "heart") heart = (heart - 1).coerceAtLeast(0)
+            if (current == "broken") broken = (broken - 1).coerceAtLeast(0)
+            if (next == "heart") heart += 1
+            if (next == "broken") broken += 1
+            return post.copy(
+                reactions = post.reactions.copy(heart = heart, broken = broken),
+                myReaction = next,
+            )
+        }
+        if (before != null) {
+            _feed.value = _feed.value.map { if (it.id == postId) optimistic(it) else it }
+        }
+        if (beforeMine != null) {
+            _myPublicPosts.value = _myPublicPosts.value.map { if (it.id == postId) optimistic(it) else it }
+        }
+        return try {
+            val result = withContext(Dispatchers.IO) { social.react(postId, kind) }
             _feed.value = _feed.value.map {
+                if (it.id == postId) it.copy(reactions = result.first, myReaction = result.second) else it
+            }
+            _myPublicPosts.value = _myPublicPosts.value.map {
                 if (it.id == postId) it.copy(reactions = result.first, myReaction = result.second) else it
             }
             if (result.second != null) prefs.onReactionGiven()
             result
+        } catch (e: Exception) {
+            if (before != null) {
+                _feed.value = _feed.value.map { if (it.id == postId) before else it }
+            }
+            if (beforeMine != null) {
+                _myPublicPosts.value = _myPublicPosts.value.map { if (it.id == postId) beforeMine else it }
+            }
+            throw e
         }
+    }
+
+    suspend fun searchMusic(query: String): List<ProfileMusic> =
+        withContext(Dispatchers.IO) { MusicCatalog.search(query) }
+
+    suspend fun updateMyMusic(track: ProfileMusic?): SocialUser = withContext(Dispatchers.IO) {
+        val user = social.updateMusic(track)
+        _mySocialUser.value = user
+        user
+    }
 
     suspend fun socialReport(targetType: String, targetId: String, reason: String) =
         withContext(Dispatchers.IO) { social.report(targetType, targetId, reason) }

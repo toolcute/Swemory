@@ -72,6 +72,7 @@ fun SettingsScreen(
     viewModel: MainViewModel,
     onBack: () -> Unit,
     onRegister: () -> Unit,
+    onOpenRules: () -> Unit,
     onStartTour: () -> Unit,
 ) {
     val palette = LocalSwemory.current
@@ -377,6 +378,34 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        SectionTitle(tr("Документы", "Documents", "ドキュメント"))
+        Spacer(Modifier.height(8.dp))
+        SwemoryCard(modifier = Modifier.clickable(onClick = onOpenRules)) {
+            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(palette.accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(SwemoryIcons.Shield, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.size(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        tr("Правила и Пользовательское соглашение", "Rules and User Agreement", "ルールと利用規約"),
+                        color = palette.text,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        tr("Контент, модерация, жалобы и данные", "Content, moderation, reports and data", "コンテンツ・モデレーション・通報・データ"),
+                        color = palette.muted,
+                        fontSize = 10.sp,
+                    )
+                }
+                Text("→", color = palette.accent, fontSize = 18.sp)
             }
         }
 

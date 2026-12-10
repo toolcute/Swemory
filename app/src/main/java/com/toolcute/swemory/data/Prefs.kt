@@ -912,6 +912,30 @@ class Prefs(context: Context) {
         saveSnapshot(_account.value.activeSpaceKey)
     }
 
+    fun trinketsJson(): String = ProgressStore.trinketsToJson(_trinkets.value)
+
+    /**
+     * Merges the private collection from the server with the local one. On a
+     * fresh install the server wins; on an existing install local names and
+     * board take precedence, while missing server trinkets are restored.
+     */
+    fun mergeTrinketsFromServer(raw: String?, publicBoard: List<BoardItem> = emptyList()): String {
+        val local = _trinkets.value
+        val server = if (raw.isNullOrBlank()) TrinketState() else ProgressStore.trinketsFromJson(raw)
+        val boardOwned = publicBoard.map { it.trinketId }.filter { it in Trinkets.realIds }
+        val owned = local.owned + server.owned + boardOwned
+        val obtained = server.obtainedAt.toMutableMap().apply { putAll(local.obtainedAt) }
+        val names = server.customNames.toMutableMap().apply { putAll(local.customNames) }
+        val board = when {
+            local.board.isNotEmpty() -> local.board
+            server.board.isNotEmpty() -> server.board
+            else -> publicBoard
+        }
+        val merged = TrinketState(owned, obtained, names, board)
+        if (merged != local) saveTrinkets(merged)
+        return ProgressStore.trinketsToJson(merged)
+    }
+
     fun grantTrinket(id: Int, obtainedAt: Long = System.currentTimeMillis()): Boolean {
         if (id !in Trinkets.realIds) return false
         val current = _trinkets.value

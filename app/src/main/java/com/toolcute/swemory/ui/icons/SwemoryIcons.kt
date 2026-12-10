@@ -472,10 +472,26 @@ object SwemoryIcons {
         stroke("M8.6,12.1 L11.1,14.6 L15.7,9.8", 1.8f)
     }
 
+    val Play: ImageVector = icon("Play") {
+        fill("M8,4.8 L19.2,12 L8,19.2 Z")
+    }
+
+    val Pause: ImageVector = icon("Pause") {
+        fill("M6.8,5 H10 V19 H6.8 Z M14,5 H17.2 V19 H14 Z")
+    }
+
+    val Plus: ImageVector = icon("Plus") {
+        stroke("M12,4.8 V19.2 M4.8,12 H19.2", 2.2f)
+    }
+
+    val Heart: ImageVector = icon("Heart") {
+        fill("M12,21 C12,21 3,15.1 3,9.1 C3,5.9 5.4,3.6 8.4,3.6 C10,3.6 11.3,4.4 12,5.6 C12.7,4.4 14,3.6 15.6,3.6 C18.6,3.6 21,5.9 21,9.1 C21,15.1 12,21 12,21 Z")
+    }
+
     val all: List<ImageVector> = listOf(
         Pantry, Camera, Map, Person, Feed, Shield, Report, Star, Experience, Store, PhoneBook, Sparkle, Share, Download, Info, Settings, Edit,
         Lock, ArrowBack, Close, Check, Delete, Refresh, External, LocationPin, LocationOff,
         Flip, Calendar, Clock, Globe, Brush, Watermark, Swap, Merge, RandomPhoto, Mug, Leaf, Sun, Moon,
-        Flower, Cloud, Drop, Flame, Feather, Sunrise,
+        Flower, Cloud, Drop, Flame, Feather, Sunrise, Play, Pause, Plus, Heart,
     )
 }

@@ -7,6 +7,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -86,6 +88,7 @@ import com.toolcute.swemory.data.social.SocialPost
 import com.toolcute.swemory.data.social.SocialUser
 import com.toolcute.swemory.data.social.TranslationService
 import com.toolcute.swemory.ui.MainViewModel
+import com.toolcute.swemory.ui.formatShortDay
 import com.toolcute.swemory.ui.i18n.AppLang
 import com.toolcute.swemory.ui.i18n.LocalLang
 import com.toolcute.swemory.ui.i18n.localeFor
@@ -101,7 +104,8 @@ import java.util.concurrent.TimeUnit
 
 @Composable
 fun RoleBadge(user: SocialUser, size: Dp = 15.dp) {
-    if (!user.verified && !user.isStaff && !user.isStar) return
+    val hasOldBadge = user.verified || user.isStaff || user.isStar
+    if (!hasOldBadge && !user.likes500) return
     val palette = LocalSwemory.current
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(expanded) {
@@ -110,7 +114,10 @@ fun RoleBadge(user: SocialUser, size: Dp = 15.dp) {
             expanded = false
         }
     }
-    val roleText = when (user.role) {
+    val likesOnly = !hasOldBadge && user.likes500
+    val roleText = if (likesOnly) {
+        tr("500 лайков", "500 likes", "500いいね")
+    } else when (user.role) {
         "admin" -> tr("Разработчик", "Developer", "開発者")
         "moderator" -> tr("Модератор", "Moderator", "モデレーター")
         "star" -> tr("Со звёздочкой!", "With a star!", "スター付き！")
@@ -118,10 +125,15 @@ fun RoleBadge(user: SocialUser, size: Dp = 15.dp) {
     }
     val background = when {
         user.isAdmin -> palette.accent
+        likesOnly -> palette.accent.copy(alpha = 0.16f)
         user.isStar -> palette.surfaceHigh
         else -> palette.accentSoft
     }
-    val foreground = if (user.isAdmin) palette.onAccent else palette.text
+    val foreground = when {
+        user.isAdmin -> palette.onAccent
+        likesOnly -> palette.accent
+        else -> palette.text
+    }
     val iconSize by animateDpAsState(
         targetValue = if (expanded) size * 1.22f else size,
         label = "roleIcon",
@@ -132,7 +144,9 @@ fun RoleBadge(user: SocialUser, size: Dp = 15.dp) {
             .background(background)
             .border(
                 1.dp,
-                if (user.isStar) palette.accent.copy(alpha = 0.28f) else Color.Transparent,
+                if (likesOnly) palette.accent.copy(alpha = 0.45f)
+                else if (user.isStar) palette.accent.copy(alpha = 0.28f)
+                else Color.Transparent,
                 CircleShape,
             )
             .clickable { expanded = !expanded }
@@ -144,7 +158,14 @@ fun RoleBadge(user: SocialUser, size: Dp = 15.dp) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
-            if (user.isStar) {
+            if (likesOnly) {
+                Icon(
+                    SwemoryIcons.Heart,
+                    contentDescription = roleText,
+                    tint = palette.accent,
+                    modifier = Modifier.size(iconSize * 0.72f),
+                )
+            } else if (user.isStar) {
                 SoftStar(color = palette.accent, modifier = Modifier.size(iconSize * 0.68f))
             } else {
                 Icon(
@@ -409,6 +430,7 @@ fun PostDetailDialog(
     val palette = LocalSwemory.current
     val account by viewModel.account.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val translator = remember { TranslationService() }
     val langCode = LocalLang.current.code
     var detail by remember(postId) { mutableStateOf<PostDetail?>(null) }
@@ -442,6 +464,25 @@ fun PostDetailDialog(
     }
 
     LaunchedEffect(postId) { reload() }
+
+    fun optimisticReaction(post: SocialPost, kind: String): SocialPost {
+        val current = post.myReaction
+        val next = if (current == kind) null else kind
+        var heart = post.reactions.heart
+        var broken = post.reactions.broken
+        if (current == "heart") heart = (heart - 1).coerceAtLeast(0)
+        if (current == "broken") broken = (broken - 1).coerceAtLeast(0)
+        if (next == "heart") heart += 1
+        if (next == "broken") broken += 1
+        return post.copy(
+            reactions = post.reactions.copy(heart = heart, broken = broken),
+            myReaction = next,
+        )
+    }
+
+    fun toast(text: String) {
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -564,17 +605,24 @@ fun PostDetailDialog(
                                     onTag = { tag -> onTagSearch?.invoke(tag) },
                                     onAdd = { showTagAdd = true },
                                     onRemove = { tag ->
+                                        val before = detail
+                                        detail = detail?.let { current ->
+                                            current.copy(post = current.post.copy(tags = current.post.tags - tag))
+                                        }
                                         scope.launch {
                                             runCatching {
                                                 viewModel.updatePostTags(item.id, item.tags - tag)
                                             }.onSuccess { updated ->
                                                 detail = detail?.copy(post = updated)
                                             }.onFailure {
-                                                actionMessage = trFor(
-                                                    uiLang,
-                                                    "Не удалось сохранить хештег",
-                                                    "Could not save the hashtag",
-                                                    "ハッシュタグを保存できませんでした",
+                                                detail = before
+                                                toast(
+                                                    trFor(
+                                                        uiLang,
+                                                        "Не удалось сохранить хештег",
+                                                        "Could not save the hashtag",
+                                                        "ハッシュタグを保存できませんでした",
+                                                    ),
                                                 )
                                             }
                                         }
@@ -637,10 +685,42 @@ fun PostDetailDialog(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             ReactionButton("heart", item.myReaction == "heart", item.reactions.heart, account.isRegistered) {
-                                scope.launch { runCatching { viewModel.socialReact(item.id, "heart") }.onSuccess { reload() } }
+                                val before = detail
+                                detail = detail?.copy(post = optimisticReaction(item, "heart"))
+                                scope.launch {
+                                    runCatching { viewModel.socialReact(item.id, "heart") }
+                                        .onSuccess { result ->
+                                            detail = detail?.copy(
+                                                post = detail!!.post.copy(
+                                                    reactions = result.first,
+                                                    myReaction = result.second,
+                                                ),
+                                            )
+                                        }
+                                        .onFailure {
+                                            detail = before
+                                            toast(trFor(uiLang, "Реакция не отправилась", "Reaction was not sent", "リアクションを送れませんでした"))
+                                        }
+                                }
                             }
                             ReactionButton("broken", item.myReaction == "broken", item.reactions.broken, account.isRegistered, showCount = false) {
-                                scope.launch { runCatching { viewModel.socialReact(item.id, "broken") }.onSuccess { reload() } }
+                                val before = detail
+                                detail = detail?.copy(post = optimisticReaction(item, "broken"))
+                                scope.launch {
+                                    runCatching { viewModel.socialReact(item.id, "broken") }
+                                        .onSuccess { result ->
+                                            detail = detail?.copy(
+                                                post = detail!!.post.copy(
+                                                    reactions = result.first,
+                                                    myReaction = result.second,
+                                                ),
+                                            )
+                                        }
+                                        .onFailure {
+                                            detail = before
+                                            toast(trFor(uiLang, "Реакция не отправилась", "Reaction was not sent", "リアクションを送れませんでした"))
+                                        }
+                                }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -680,12 +760,41 @@ fun PostDetailDialog(
                             onText = { if (it.length <= 42) commentText = it },
                             sending = sending,
                             onSend = {
-                                sending = true
-                                scope.launch {
-                                    runCatching { viewModel.socialComment(item.id, commentText.trim()) }
-                                        .onSuccess { commentText = ""; reload() }
-                                        .onFailure { actionMessage = trFor(uiLang, "Комментарий не отправился", "Comment was not sent", "コメントを送れませんでした") }
-                                    sending = false
+                                val text = commentText.trim()
+                                if (text.isNotEmpty()) {
+                                    val before = detail
+                                    val temp = SocialComment(
+                                        id = "pending-${System.currentTimeMillis()}",
+                                        text = text,
+                                        createdAt = System.currentTimeMillis(),
+                                        author = SocialUser(
+                                            id = account.userId ?: "me",
+                                            name = "",
+                                            role = account.role,
+                                            verified = account.verified,
+                                            frozen = false,
+                                            avatarUrl = account.avatarUrl,
+                                            headerUrl = null,
+                                            createdAt = 0L,
+                                        ),
+                                    )
+                                    detail = detail?.let { it.copy(comments = it.comments + temp) }
+                                    commentText = ""
+                                    sending = true
+                                    scope.launch {
+                                        runCatching { viewModel.socialComment(item.id, text) }
+                                            .onSuccess { saved ->
+                                                detail = detail?.let { current ->
+                                                    current.copy(comments = current.comments.map { if (it.id == temp.id) saved else it })
+                                                }
+                                            }
+                                            .onFailure {
+                                                detail = before
+                                                commentText = text
+                                                toast(trFor(uiLang, "Комментарий не отправился", "Comment was not sent", "コメントを送れませんでした"))
+                                            }
+                                        sending = false
+                                    }
                                 }
                             },
                         )
@@ -787,15 +896,22 @@ fun PostDetailDialog(
                 } else {
                     val current = detail?.post?.tags.orEmpty()
                     if (tag !in current) {
+                        val before = detail
+                        detail = detail?.let { d ->
+                            d.copy(post = d.post.copy(tags = (current + tag).take(6)))
+                        }
                         scope.launch {
                             runCatching { viewModel.updatePostTags(postId, current + tag) }
                                 .onSuccess { updated -> detail = detail?.copy(post = updated) }
                                 .onFailure {
-                                    actionMessage = trFor(
-                                        uiLang,
-                                        "Не удалось сохранить хештег",
-                                        "Could not save the hashtag",
-                                        "ハッシュタグを保存できませんでした",
+                                    detail = before
+                                    toast(
+                                        trFor(
+                                            uiLang,
+                                            "Не удалось сохранить хештег",
+                                            "Could not save the hashtag",
+                                            "ハッシュタグを保存できませんでした",
+                                        ),
                                     )
                                 }
                         }
@@ -967,142 +1083,198 @@ fun AuthorProfileDialog(
     var working by remember { mutableStateOf(false) }
     var boardInfo by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(userId) {
-        runCatching { viewModel.socialPublicProfile(userId) }.onSuccess { profile = it }
-        loading = false
+    fun reload() {
+        scope.launch {
+            runCatching { viewModel.socialPublicProfile(userId) }
+                .onSuccess { profile = it }
+            loading = false
+        }
     }
 
-    SwemoryCenterCard(onDismiss = onDismiss, title = trFor(uiLang, "Профиль", "Profile", "プロフィール"), subtitle = "Memory List") {
-        if (loading) {
-            Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp)
-            }
-        } else if (profile == null) {
-            EmptyState(trFor(uiLang, "Не нашлось", "Not found", "見つかりません"), "", icon = SwemoryIcons.Person)
-        } else {
-            val user = profile!!.user
-            Box(Modifier.fillMaxWidth().height(118.dp)) {
-                Box(
+    LaunchedEffect(userId) { reload() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(Modifier.fillMaxSize().background(palette.bg)) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
                     Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(palette.surfaceHigh),
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (!user.headerUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = user.headerUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
+                    IconCircleButton(SwemoryIcons.ArrowBack, trFor(uiLang, "Назад", "Back", "戻る"), size = 38, onClick = onDismiss)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(trFor(uiLang, "Профиль", "Profile", "プロフィール"), color = palette.text, style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            profile?.let { "@${it.user.id}" } ?: "Memory List",
+                            color = palette.muted,
+                            fontSize = 10.sp,
                         )
-                    } else {
-                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(palette.accentSoft, palette.surfaceHigh))))
                     }
                 }
-                SocialAvatar(user, 66.dp, Modifier.align(Alignment.BottomStart).padding(start = 12.dp).offset(y = 22.dp))
-            }
-            Spacer(Modifier.height(28.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(user.name.ifBlank { "@${user.id}" }, color = palette.text, style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.width(5.dp))
-                        RoleBadge(user, 17.dp)
+
+                if (loading) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp)
                     }
-                    Text("@${user.id}", color = palette.accent, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "${profile!!.posts.size} " + trFor(uiLang, "публикаций", "posts", "投稿"),
-                color = palette.muted,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                trFor(uiLang, "Досочка", "Board", "ボード"),
-                color = palette.text,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(7.dp))
-            TrinketBoard(
-                items = profile!!.user.board,
-                onTap = { boardInfo = it },
-                emptyText = trFor(uiLang, "Пока пусто", "Nothing here yet", "まだ空です"),
-            )
-            Spacer(Modifier.height(10.dp))
-            HorizontalDivider()
-            if (account.isAdmin && user.id != account.userId) {
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    SmallOutlineAction(
-                        if (user.role == "moderator") trFor(uiLang, "Снять модератора", "Remove moderator", "モデレーター解除")
-                        else trFor(uiLang, "Модератор", "Moderator", "モデレーター"),
-                        !working,
+                } else if (profile == null) {
+                    EmptyState(trFor(uiLang, "Не нашлось", "Not found", "見つかりません"), "", icon = SwemoryIcons.Person)
+                } else {
+                    val user = profile!!.user
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 20.dp),
                     ) {
-                        working = true
-                        scope.launch {
-                            runCatching { viewModel.adminSetRole(user.id, if (user.role == "moderator") "user" else "moderator") }
-                                .onSuccess { message = trFor(uiLang, "Роль обновлена", "Role updated", "役割を更新しました"); profile = runCatching { viewModel.socialPublicProfile(userId) }.getOrNull() }
-                                .onFailure { message = trFor(uiLang, "Не удалось изменить роль", "Could not change role", "役割を変更できませんでした") }
-                            working = false
-                        }
-                    }
-                    if (user.role == "user" || user.role == "star") {
-                        SmallOutlineAction(
-                            if (user.role == "star") trFor(uiLang, "Снять звезду", "Remove star", "スター解除") else trFor(uiLang, "Звезда", "Star", "スター"),
-                            !working,
-                        ) {
-                            working = true
-                            scope.launch {
-                                runCatching { viewModel.adminSetRole(user.id, if (user.role == "star") "user" else "star") }
-                                    .onSuccess { message = trFor(uiLang, "Роль обновлена", "Role updated", "役割を更新しました"); profile = runCatching { viewModel.socialPublicProfile(userId) }.getOrNull() }
-                                    .onFailure { message = trFor(uiLang, "Не удалось", "Failed", "失敗しました") }
-                                working = false
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            ProfileHeroHeader(
+                                user = user,
+                                isOwn = false,
+                                header = {
+                                    if (!user.headerUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = user.headerUrl,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    } else {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .background(Brush.linearGradient(listOf(palette.accentSoft, palette.surfaceHigh))),
+                                        )
+                                    }
+                                },
+                                avatar = { SocialAvatar(user, 108.dp) },
+                            )
+
+                            Spacer(Modifier.height(12.dp))
+                            ProfileMusicCard(
+                                music = user.music,
+                                canEdit = false,
+                                onEdit = {},
+                            )
+
+                            Spacer(Modifier.height(14.dp))
+                            ProfileStatsTiles(
+                                tiles = listOf(
+                                    ProfileStatTile(
+                                        profile!!.posts.size.toString(),
+                                        trFor(uiLang, "публикаций", "posts", "投稿"),
+                                        highlighted = true,
+                                    ),
+                                    ProfileStatTile(
+                                        profile!!.posts.sumOf { it.reactions.heart }.toString(),
+                                        trFor(uiLang, "лайков", "likes", "いいね"),
+                                    ),
+                                    ProfileStatTile(
+                                        formatShortDay(user.createdAt),
+                                        trFor(uiLang, "первый день", "first day", "最初の日"),
+                                    ),
+                                ),
+                            )
+
+                            Spacer(Modifier.height(22.dp))
+                            ProfileSectionLabel(trFor(uiLang, "БЕЗДЕЛУШКИ", "TRINKETS", "トリンケット"))
+                            TrinketBoard(
+                                items = user.board,
+                                onTap = { boardInfo = it },
+                                emptyText = trFor(uiLang, "Пока пусто", "Nothing here yet", "まだ空です"),
+                            )
+
+                            if (account.isAdmin && user.id != account.userId) {
+                                Spacer(Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    SmallOutlineAction(
+                                        if (user.role == "moderator") trFor(uiLang, "Снять модератора", "Remove moderator", "モデレーター解除")
+                                        else trFor(uiLang, "Модератор", "Moderator", "モデレーター"),
+                                        !working,
+                                    ) {
+                                        working = true
+                                        scope.launch {
+                                            runCatching { viewModel.adminSetRole(user.id, if (user.role == "moderator") "user" else "moderator") }
+                                                .onSuccess { message = trFor(uiLang, "Роль обновлена", "Role updated", "役割を更新しました"); reload() }
+                                                .onFailure { message = trFor(uiLang, "Не удалось изменить роль", "Could not change role", "役割を変更できませんでした") }
+                                            working = false
+                                        }
+                                    }
+                                    if (user.role == "user" || user.role == "star") {
+                                        SmallOutlineAction(
+                                            if (user.role == "star") trFor(uiLang, "Снять звезду", "Remove star", "スター解除") else trFor(uiLang, "Звезда", "Star", "スター"),
+                                            !working,
+                                        ) {
+                                            working = true
+                                            scope.launch {
+                                                runCatching { viewModel.adminSetRole(user.id, if (user.role == "star") "user" else "star") }
+                                                    .onSuccess { message = trFor(uiLang, "Роль обновлена", "Role updated", "役割を更新しました"); reload() }
+                                                    .onFailure { message = trFor(uiLang, "Не удалось", "Failed", "失敗しました") }
+                                                working = false
+                                            }
+                                        }
+                                    }
+                                    SmallOutlineAction(
+                                        if (user.frozen) trFor(uiLang, "Разморозить", "Unfreeze", "解除") else trFor(uiLang, "Заморозить", "Freeze", "凍結"),
+                                        !working && user.role != "admin",
+                                    ) {
+                                        working = true
+                                        scope.launch {
+                                            runCatching { viewModel.adminFreeze(user.id, !user.frozen) }
+                                                .onSuccess { message = trFor(uiLang, "Готово", "Done", "完了"); reload() }
+                                                .onFailure { message = trFor(uiLang, "Не удалось", "Failed", "失敗しました") }
+                                            working = false
+                                        }
+                                    }
+                                }
                             }
-                        }
-                    }
-                    SmallOutlineAction(
-                        if (user.frozen) trFor(uiLang, "Разморозить", "Unfreeze", "解除") else trFor(uiLang, "Заморозить", "Freeze", "凍結"),
-                        !working && user.role != "admin",
-                    ) {
-                        working = true
-                        scope.launch {
-                            runCatching { viewModel.adminFreeze(user.id, !user.frozen) }
-                                .onSuccess { message = trFor(uiLang, "Готово", "Done", "完了"); profile = runCatching { viewModel.socialPublicProfile(userId) }.getOrNull() }
-                                .onFailure { message = trFor(uiLang, "Не удалось", "Failed", "失敗しました") }
-                            working = false
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            if (profile!!.posts.isEmpty()) {
-                EmptyState(trFor(uiLang, "Пока пусто", "Nothing yet", "まだ何もありません"), trFor(uiLang, "Здесь появятся публичные воспоминания", "Public memories will appear here", "ここに公開された思い出が表示されます"), icon = SwemoryIcons.Feed)
-            } else {
-                profile!!.posts.chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { post ->
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(palette.surfaceHigh)
-                                    .clickable { onOpenPost(post.id) },
-                            ) {
-                                AsyncImage(
-                                    model = post.imageUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
+
+                            Spacer(Modifier.height(20.dp))
+                            HorizontalDivider()
+                            Spacer(Modifier.height(14.dp))
+                            if (profile!!.posts.isEmpty()) {
+                                EmptyState(
+                                    trFor(uiLang, "Пока пусто", "Nothing yet", "まだ何もありません"),
+                                    trFor(uiLang, "Здесь появятся публичные воспоминания", "Public memories will appear here", "ここに公開された思い出が表示されます"),
+                                    icon = SwemoryIcons.Feed,
                                 )
+                            } else {
+                                profile!!.posts.chunked(3).forEach { row ->
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        row.forEach { post ->
+                                            Box(
+                                                Modifier
+                                                    .weight(1f)
+                                                    .aspectRatio(1f)
+                                                    .clip(RoundedCornerShape(13.dp))
+                                                    .background(palette.surfaceHigh)
+                                                    .clickable { onOpenPost(post.id) },
+                                            ) {
+                                                AsyncImage(
+                                                    model = post.imageUrl,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            }
+                                        }
+                                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
                             }
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
+            BetaOverlay()
         }
     }
 

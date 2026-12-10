@@ -96,6 +96,8 @@ fun WelcomeScreen(
     var successMessage by remember { mutableStateOf<String?>(null) }
     var loginMode by remember { mutableStateOf(false) }
     var loginId by remember { mutableStateOf(profile.idWord) }
+    var showRules by remember { mutableStateOf(false) }
+    var acceptedRules by remember { mutableStateOf(false) }
 
     suspend fun loadCandidates() {
         error = null
@@ -128,6 +130,10 @@ fun WelcomeScreen(
 
     fun submitRegister() {
         if (busy) return
+        if (!acceptedRules) {
+            error = "Примите Правила и Пользовательское соглашение"
+            return
+        }
         val chosenName = name.trim()
         if (chosenName.isBlank()) {
             error = "Как тебя зовут?"
@@ -492,6 +498,52 @@ fun WelcomeScreen(
                         Text(error!!, color = Color(0xFFE08B7A), style = MaterialTheme.typography.bodyMedium)
                     }
 
+                    Spacer(Modifier.height(12.dp))
+                    if (!loginMode) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { acceptedRules = !acceptedRules }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (acceptedRules) palette.accent else palette.surfaceHigh.copy(alpha = 0.6f))
+                                    .border(1.dp, if (acceptedRules) palette.accent else palette.border, RoundedCornerShape(6.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (acceptedRules) {
+                                    Icon(SwemoryIcons.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(13.dp))
+                                }
+                            }
+                            Spacer(Modifier.size(8.dp))
+                            Text(
+                                tr("Я принимаю ", "I accept ", "同意します "),
+                                color = palette.muted,
+                                fontSize = 10.sp,
+                            )
+                            Text(
+                                tr("Правила и Пользовательское соглашение", "Rules and User Agreement", "ルールと利用規約"),
+                                color = palette.accent,
+                                fontSize = 10.sp,
+                                modifier = Modifier.clickable { showRules = true },
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    } else {
+                        Text(
+                            tr("Входя, вы принимаете Правила и Пользовательское соглашение.", "By signing in you accept the Rules and User Agreement.", "ログインするとルールと利用規約に同意したことになります。"),
+                            color = palette.muted,
+                            fontSize = 9.sp,
+                            modifier = Modifier.clickable { showRules = true },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+
                     Spacer(Modifier.height(16.dp))
                     AccentButton(
                         text = when {
@@ -500,7 +552,7 @@ fun WelcomeScreen(
                             else -> tr("Создать аккаунт", "Create account", "アカウント作成")
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy && !rolling,
+                        enabled = !busy && !rolling && (loginMode || acceptedRules),
                         onClick = { if (loginMode) submitLogin() else submitRegister() },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -590,6 +642,10 @@ fun WelcomeScreen(
                 onClick = { successMessage = null; onDone() },
             )
         }
+    }
+
+    if (showRules) {
+        RulesDialog(onDismiss = { showRules = false })
     }
 }
 

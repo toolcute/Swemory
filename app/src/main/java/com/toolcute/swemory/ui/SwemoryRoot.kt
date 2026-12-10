@@ -59,6 +59,7 @@ import com.toolcute.swemory.ui.screens.MapScreen
 import com.toolcute.swemory.ui.screens.ModerationScreen
 import com.toolcute.swemory.ui.screens.PantryScreen
 import com.toolcute.swemory.ui.screens.ProfileScreen
+import com.toolcute.swemory.ui.screens.RulesScreen
 import com.toolcute.swemory.ui.screens.SettingsScreen
 import com.toolcute.swemory.ui.screens.StatsScreen
 import com.toolcute.swemory.ui.screens.ViewerScreen
@@ -184,11 +185,15 @@ fun SwemoryRoot(viewModel: MainViewModel) {
                     viewModel = viewModel,
                     onBack = { nav.popBackStack() },
                     onRegister = { nav.navigate("register") },
+                    onOpenRules = { nav.navigate("rules") },
                     onStartTour = { tourStep = 0 },
                 )
             }
             composable("stats") {
                 StatsScreen(viewModel = viewModel, onBack = { nav.popBackStack() })
+            }
+            composable("rules") {
+                RulesScreen(onBack = { nav.popBackStack() })
             }
             composable("moderation") {
                 ModerationScreen(viewModel = viewModel, onBack = { nav.popBackStack() })

@@ -1,5 +1,6 @@
 package com.toolcute.swemory.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,12 +82,14 @@ fun ListScreen(
     val refreshing by viewModel.feedRefreshing.collectAsStateWithLifecycle()
     val error by viewModel.feedError.collectAsStateWithLifecycle()
     val remaining by viewModel.remainingToday.collectAsStateWithLifecycle()
+    val feedEnded by viewModel.feedEnded.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val gridState = rememberLazyStaggeredGridState()
 
     var openPost by remember { mutableStateOf<String?>(null) }
     var openAuthor by remember { mutableStateOf<String?>(null) }
     var showGuestPrompt by remember { mutableStateOf(false) }
-    var reactionMessage by remember { mutableStateOf<String?>(null) }
     var tagInput by remember { mutableStateOf("") }
     var activeTag by remember { mutableStateOf<String?>(null) }
     var rotatingIndex by remember { mutableIntStateOf(0) }
@@ -110,9 +116,18 @@ fun ListScreen(
             val tags = Hashtags.merge(post.description, post.tags)
             tags.forEach { tag -> grouped.getOrPut(tag) { mutableListOf() } += post }
         }
+        val used = mutableSetOf<String>()
         grouped.map { (tag, posts) ->
-            val latest = posts.maxByOrNull { it.createdAt } ?: posts.first()
-            TagSpot(tag = tag, count = posts.size, image = latest.imageUrl, latestAt = latest.createdAt)
+            val fresh = posts.filter { it.id !in used }
+            val pool = if (fresh.isNotEmpty()) fresh else posts
+            val preview = pool.random()
+            used += preview.id
+            TagSpot(
+                tag = tag,
+                count = posts.size,
+                image = preview.imageUrl,
+                latestAt = posts.maxOf { it.createdAt },
+            )
         }.sortedWith(compareByDescending<TagSpot> { it.count }.thenByDescending { it.latestAt })
     }
 
@@ -139,6 +154,32 @@ fun ListScreen(
                 vibe.contains(normalizedQuery) ||
                 author.contains(normalizedQuery)
             tagDone && textDone
+        }
+    }
+
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val info = gridState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - 4
+        }
+    }
+    LaunchedEffect(
+        shouldLoadMore,
+        filtered.size,
+        activeTag,
+        normalizedQuery,
+        feedEnded,
+        refreshing,
+    ) {
+        if (shouldLoadMore &&
+            activeTag == null &&
+            normalizedQuery.isEmpty() &&
+            !feedEnded &&
+            !refreshing &&
+            filtered.isNotEmpty()
+        ) {
+            viewModel.loadMoreFeed()
         }
     }
 
@@ -285,6 +326,7 @@ fun ListScreen(
                     else -> {
                         LazyVerticalStaggeredGrid(
                             columns = StaggeredGridCells.Fixed(2),
+                            state = gridState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 204.dp),
                             horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -321,10 +363,11 @@ fun ListScreen(
                                                 scope.launch {
                                                     runCatching { viewModel.socialReact(post.id, kind) }
                                                         .onFailure {
-                                                            reactionMessage = when ((it as? com.toolcute.swemory.data.social.SocialException)?.code) {
+                                                            val message = when ((it as? com.toolcute.swemory.data.social.SocialException)?.code) {
                                                                 "frozen" -> trFor(uiLang, "Аккаунт заморожен", "Account frozen", "アカウントは凍結されています")
                                                                 else -> trFor(uiLang, "Реакция не отправилась", "Reaction was not sent", "リアクションを送れませんでした")
                                                             }
+                                                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                                                         }
                                                 }
                                             }
@@ -336,20 +379,6 @@ fun ListScreen(
                                     item(span = StaggeredGridItemSpan.FullLine) {
                                         Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
                                             CircularProgressIndicator(color = palette.accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                                        }
-                                    }
-                                } else if (feed.size >= 20 && tagInput.isBlank()) {
-                                    item(span = StaggeredGridItemSpan.FullLine) {
-                                        SwemoryCard(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                                            Text(
-                                                trFor(uiLang, "Показать ещё", "Show more", "もっと見る"),
-                                                color = palette.accent,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clickable { viewModel.loadMoreFeed() }
-                                                    .padding(16.dp),
-                                            )
                                         }
                                     }
                                 }
@@ -428,13 +457,6 @@ fun ListScreen(
                     onNeedRegister()
                 },
             )
-        }
-    }
-    if (reactionMessage != null) {
-        SwemoryDialog(onDismiss = { reactionMessage = null }, title = "Swemory", subtitle = null) {
-            Text(reactionMessage!!, color = palette.text, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(10.dp))
-            AccentButton(tr("Хорошо", "OK", "OK"), modifier = Modifier.fillMaxWidth(), onClick = { reactionMessage = null })
         }
     }
 }

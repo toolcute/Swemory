@@ -61,6 +61,7 @@ import com.toolcute.swemory.R
 import com.toolcute.swemory.data.MemoryEntity
 import com.toolcute.swemory.data.UserProfile
 import com.toolcute.swemory.data.social.SocialUser
+import com.toolcute.swemory.data.social.ProfileMusic
 import com.toolcute.swemory.data.Vibes
 import com.toolcute.swemory.image.AvatarStore
 import com.toolcute.swemory.image.CardPalette
@@ -76,6 +77,13 @@ import com.toolcute.swemory.ui.components.KeyValueRow
 import com.toolcute.swemory.ui.components.PhotoChooserDialog
 import com.toolcute.swemory.ui.components.MyTrinketsDialog
 import com.toolcute.swemory.ui.components.PostDetailDialog
+import com.toolcute.swemory.ui.components.ProfileHeroHeader
+import com.toolcute.swemory.ui.components.ProfileMusicCard
+import com.toolcute.swemory.ui.components.ProfileMusicPickerDialog
+import com.toolcute.swemory.ui.components.ProfileSectionLabel
+import com.toolcute.swemory.ui.components.ProfileStatsTiles
+import com.toolcute.swemory.ui.components.ProfileStatTile
+import com.toolcute.swemory.ui.components.ProfileXpBlock
 import com.toolcute.swemory.ui.components.ShopDialog
 import com.toolcute.swemory.ui.components.TrinketBoard
 import com.toolcute.swemory.ui.components.TrinketInfoDialog
@@ -118,6 +126,8 @@ fun ProfileScreen(
     val deletion by viewModel.deletion.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
     val myPublicPosts by viewModel.myPublicPosts.collectAsStateWithLifecycle()
+    val mySocialUser by viewModel.mySocialUser.collectAsStateWithLifecycle()
+    val likesTotal by viewModel.myLikesTotal.collectAsStateWithLifecycle()
     val stats = remember(memories) { viewModel.computeStats(memories) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -132,6 +142,7 @@ fun ProfileScreen(
     var showHeaderPicker by remember { mutableStateOf(false) }
     var showTrinkets by remember { mutableStateOf(false) }
     var showShop by remember { mutableStateOf(false) }
+    var showMusicPicker by remember { mutableStateOf(false) }
     var boardInfo by remember { mutableStateOf<Int?>(null) }
     var openPublicPost by remember { mutableStateOf<String?>(null) }
     val socialUser = remember(account, profile) {
@@ -144,6 +155,8 @@ fun ProfileScreen(
             avatarUrl = account.avatarUrl,
             headerUrl = account.headerUrl,
             createdAt = profile.firstLaunch,
+            likes500 = mySocialUser?.likes500 ?: false,
+            music = mySocialUser?.music,
         )
     }
     var sharing by remember { mutableStateOf(false) }
@@ -175,114 +188,60 @@ fun ProfileScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        SwemoryCard(corner = 30) {
-            Box(Modifier.fillMaxWidth().height(158.dp)) {
+        ProfileHeroHeader(
+            user = socialUser,
+            isOwn = true,
+            header = {
                 key(account.activeSpaceKey, account.headerUrl, profile.headerPhotoId, profile.defaultHeader) {
                     HeaderBanner(
                         profile = profile,
                         memories = memories,
                         remoteHeader = account.headerUrl,
                         onClick = { showHeaderMenu = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(118.dp),
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 16.dp)
-                        .clickable { showAvatarMenu = true },
-                ) {
-                    key(account.activeSpaceKey, account.avatarUrl, profile.avatarPhotoId, profile.avatarPath) {
-                        AvatarImage(profile = profile, memories = memories, size = 96, remoteUrl = account.avatarUrl)
-                    }
+            },
+            avatar = {
+                key(account.activeSpaceKey, account.avatarUrl, profile.avatarPhotoId, profile.avatarPath) {
+                    AvatarImage(profile = profile, memories = memories, size = 108, remoteUrl = account.avatarUrl)
                 }
-            }
-            Column(Modifier.padding(horizontal = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                profile.name.ifBlank { tr("Без имени", "No name", "名前なし") },
-                                color = palette.text,
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                            Spacer(Modifier.size(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.surfaceHigh)
-                                    .clickable {
-                                        nameDraft = profile.name
-                                        showName = true
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(SwemoryIcons.Edit, contentDescription = tr("Изменить имя", "Edit name", "名前を変更"), tint = palette.muted, modifier = Modifier.size(12.dp))
-                            }
-                            Spacer(Modifier.size(5.dp))
-                            RoleBadge(socialUser, 16.dp)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "@${account.userId ?: profile.idWord}",
-                                color = palette.accent,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                            Spacer(Modifier.size(5.dp))
-                            if (!account.isRegistered) {
-                                Text(tr(tr("гостевой режим", "guest mode", "ゲストモード"), "guest mode", "ゲストモード"), color = palette.muted, fontSize = 9.sp)
-                            } else {
-                                Icon(SwemoryIcons.Lock, contentDescription = null, tint = palette.muted, modifier = Modifier.size(10.dp))
-                                Spacer(Modifier.size(3.dp))
-                                Text(tr(tr("ID не меняется", "ID is permanent", "IDは変更できません"), "ID is permanent", "IDは変更できません"), color = palette.muted, fontSize = 10.sp)
-                            }
-                        }
-                    }
-                    IconCircleButton(
-                        icon = SwemoryIcons.Share,
-                        contentDescription = tr("Поделиться профилем", "Share profile", "プロフィールを共有"),
-                        onClick = { showShare = true },
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
-                Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-                    ProfileMetric(stats.total.toString(), tr("воспоминаний", "memories", "思い出"), Modifier.weight(1f))
-                    ProfileMetric(progress.level.toString(), tr("уровень", "level", "レベル"), Modifier.weight(1f))
-                    ProfileMetric(formatShortDay(profile.firstLaunch), tr("первый день", "first day", "最初の日"), Modifier.weight(1f))
-                }
-                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(SwemoryIcons.Experience, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.size(5.dp))
-                    Text("${progress.experience} XP", color = palette.accent, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.weight(1f))
-                    Text(com.toolcute.swemory.ui.i18n.coinText(progress.coinsCents), color = palette.accent, style = MaterialTheme.typography.labelLarge)
-                }
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(palette.surfaceHigh)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(com.toolcute.swemory.data.Levels.levelProgress(progress.experience))
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(palette.accent),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
-                Spacer(Modifier.height(16.dp))
-                AccentButton(
-                    text = tr("Мои безделушки!!", "My trinkets!!", "私のトリンケット!!"),
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { showTrinkets = true },
-                )
-                Spacer(Modifier.height(14.dp))
-            }
-        }
+            },
+            onHeaderClick = { showHeaderMenu = true },
+            onAvatarClick = { showAvatarMenu = true },
+            onEditName = {
+                nameDraft = profile.name
+                showName = true
+            },
+        )
+
+        Spacer(Modifier.height(12.dp))
+        ProfileMusicCard(
+            music = mySocialUser?.music,
+            canEdit = true,
+            onEdit = { showMusicPicker = true },
+        )
 
         Spacer(Modifier.height(14.dp))
+        ProfileStatsTiles(
+            tiles = listOf(
+                ProfileStatTile(likesTotal.toString(), tr("лайков", "likes", "いいね"), highlighted = true),
+                ProfileStatTile(progress.level.toString(), tr("уровень", "level", "レベル")),
+                ProfileStatTile(formatShortDay(profile.firstLaunch), tr("первый день", "first day", "最初の日")),
+            ),
+        )
+
+        Spacer(Modifier.height(14.dp))
+        ProfileXpBlock(
+            experience = progress.experience,
+            coinsText = com.toolcute.swemory.ui.i18n.coinText(progress.coinsCents),
+            levelProgress = com.toolcute.swemory.data.Levels.levelProgress(progress.experience),
+            buttonText = tr("Мои безделушки!!", "My trinkets!!", "私のトリンケット!!"),
+            onButton = { showTrinkets = true },
+        )
+
+        Spacer(Modifier.height(22.dp))
+        ProfileSectionLabel(tr("БЕЗДЕЛУШКИ", "TRINKETS", "トリンケット"))
         TrinketBoard(
             items = trinkets.board,
             showShop = false,
@@ -579,6 +538,16 @@ fun ProfileScreen(
                 viewModel.setHeaderPhoto(memory.id)
                 showHeaderPicker = false
             },
+        )
+    }
+
+    if (showMusicPicker) {
+        ProfileMusicPickerDialog(
+            current = mySocialUser?.music,
+            onDismiss = { showMusicPicker = false },
+            onSearch = { viewModel.searchMusic(it) },
+            onSelect = { viewModel.updateMyMusic(it) },
+            onClear = { viewModel.updateMyMusic(null) },
         )
     }
 

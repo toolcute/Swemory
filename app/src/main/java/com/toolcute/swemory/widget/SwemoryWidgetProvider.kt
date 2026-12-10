@@ -124,7 +124,8 @@ class SwemoryWidgetProvider : AppWidgetProvider() {
 
             val inset = size * 0.045f
             val inner = RectF(inset, inset, size - inset, size - inset)
-            val innerRadius = size * 0.13f
+            // Concentric radii keep the border width identical on the sides and in the corners.
+            val innerRadius = outerRadius - inset
             val clip = Path().apply {
                 addRoundRect(inner, innerRadius, innerRadius, Path.Direction.CW)
             }

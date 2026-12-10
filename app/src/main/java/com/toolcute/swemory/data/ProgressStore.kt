@@ -58,7 +58,11 @@ object ProgressStore {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val id = o.optInt("id", 0)
-                if (id !in Trinkets.realIds || id !in owned) continue
+                if (id !in Trinkets.realIds) continue
+                if (id !in owned) {
+                    owned += id
+                    if (id !in obtained) obtained[id] = 0L
+                }
                 board += BoardItem(
                     trinketId = id,
                     x = o.optDouble("x", 0.5).toFloat().coerceIn(0.04f, 0.96f),

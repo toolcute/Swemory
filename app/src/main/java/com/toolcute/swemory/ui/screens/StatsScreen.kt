@@ -1,6 +1,7 @@
 package com.toolcute.swemory.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,8 +62,13 @@ fun StatsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val trinkets by viewModel.trinkets.collectAsStateWithLifecycle()
     val deletion by viewModel.deletion.collectAsStateWithLifecycle()
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    val mySocialUser by viewModel.mySocialUser.collectAsStateWithLifecycle()
+    val likesTotal by viewModel.myLikesTotal.collectAsStateWithLifecycle()
     val stats = remember(memories) { viewModel.computeStats(memories) }
     var detail by remember { mutableStateOf<StatDetail?>(null) }
+
+    LaunchedEffect(Unit) { viewModel.refreshMe() }
 
     Column(
         Modifier
@@ -87,6 +94,80 @@ fun StatsScreen(viewModel: MainViewModel, onBack: () -> Unit) {
                 Metric(stats.total.toString(), "воспоминаний", Modifier.weight(1f))
                 Metric(progress.level.toString(), "уровень", Modifier.weight(1f))
                 Metric(trinkets.owned.size.toString(), "безделушек", Modifier.weight(1f))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SectionTitle(tr("Достижение", "Achievement", "実績"))
+        Spacer(Modifier.height(10.dp))
+        SwemoryCard(corner = 26) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val collected = likesTotal >= 500 || mySocialUser?.likes500 == true
+                val shown = likesTotal.coerceAtMost(500)
+                if (collected) {
+                    Box(
+                        Modifier
+                            .size(74.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent.copy(alpha = 0.16f))
+                            .border(2.dp, palette.accent.copy(alpha = 0.55f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(SwemoryIcons.Heart, contentDescription = null, tint = palette.accent, modifier = Modifier.size(36.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        tr("Бейдж за 500 лайков получен!", "500-like badge unlocked!", "500いいねバッジを獲得！"),
+                        color = palette.text,
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        tr(
+                            "Сердечко появится рядом с именем, если у профиля нет более приоритетной роли.",
+                            "The heart appears next to your name when no higher-priority role is shown.",
+                            "優先度の高い役割がない場合、名前の横にハートが表示されます。",
+                        ),
+                        color = palette.muted,
+                        fontSize = 9.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                } else {
+                    Text(
+                        tr("Бейдж за 500 лайков", "500-like badge", "500いいねバッジ"),
+                        color = palette.text,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (account.isRegistered) "$shown / 500"
+                        else tr("Войди в аккаунт, чтобы копить лайки", "Sign in to collect likes", "ログインしていいねを集めよう"),
+                        color = palette.accent,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(palette.surfaceHigh)) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((shown / 500f).coerceIn(0f, 1f))
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(palette.accent),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        tr(
+                            "Когда счётчик дойдёт до 500, он исчезнет и появится сердечко-бейдж.",
+                            "At 500 the counter disappears and the heart badge appears.",
+                            "500に達するとカウンターが消え、ハートバッジが表示されます。",
+                        ),
+                        color = palette.muted,
+                        fontSize = 9.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
             }
         }
 
