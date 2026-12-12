@@ -16,6 +16,15 @@
 
 Swemory は日常の一瞬を、雰囲気のある小さな正方形の思い出に変えます。プライベートな写真はスマートフォンの中に残り、公開するものだけを自分で選べます。
 
+---
+<p align="center">
+  <img width="19%"  alt="swemory-1-1-list" src="https://github.com/user-attachments/assets/e279a418-9a6e-4190-bf8a-de6a9ff834fa" />
+  <img width="19%"  alt="swemory-1-2-profile" src="https://github.com/user-attachments/assets/0e340be3-1ea7-45dc-89c5-5263881b8956" /> 
+  <img width="19%"  alt="swemory-1-3-charms" src="https://github.com/user-attachments/assets/fe57ef67-461f-40e8-abc2-bf5b1d76f709" />
+  <img width="19%"  alt="swemory-1-4-map" src="https://github.com/user-attachments/assets/56ed960e-c4bc-4d13-9d8d-56e5518cd2d6" />
+  
+---
+
 ## Swemory の特徴
 
 - **メッセージのように軽い。** Swemoryの思い出は平均約15KB。メッセンジャーの写真メッセージと同じくらいの軽さです。
@@ -42,11 +51,10 @@ Android 8.0 以上が必要です。
 - 広告も、終わりのないアルゴリズムのフィードもありません。
 - 小さな写真への愛情を込めて作られたオープンソースアプリです。
 
-<p align="center">by <a href="https://github.com/toolcute">CuteTool</a></p>
-
 ##
 
 <p align="center">
   <a href="https://github.com/toolcute/Swemory/releases/latest"><img src="docs/btn-github.png" width="210" alt="GitHub"></a>
   <a href="https://drive.google.com/drive/folders/1_m4u2S99eYBMfYmC1cr9A--NWjxbn0ew?usp=drive_link"><img src="docs/btn-drive.png" width="210" alt="Google Drive"></a>
 </p>
+<p align="center">by <a href="https://github.com/toolcute">CuteTool</a></p>
