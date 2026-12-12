@@ -32,7 +32,6 @@ Swemory turns everyday moments into tiny square memories with a mood, keeps the 
 - **Private by default.** Your Pantry stays on your device. You decide what goes to the public Memory List.
 - **A quiet social network.** Browse a shared feed, leave a heart or a broken heart, comment, translate posts and report what should not be there.
 - **A map of your life.** See your memories and public places on a soft, glowing map. Hide the exact spot whenever you want.
-- **A little companion.** Open **My Kikimora** to meet a living blob that reflects your current vibe, tells you about your memories and shows you around the app.
 - **More than one account.** Keep separate profiles, pantries and settings for different accounts on the same phone.
 - **Your language.** Swemory speaks Russian, English and Japanese.
 - **Three moods.** Choose Swemory, Monet or Green. Monet follows your phone's colours and always stays dark.
